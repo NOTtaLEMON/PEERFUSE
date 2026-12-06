@@ -80,7 +80,8 @@ function checkTimezoneCompatibility(tzA, tzB, availA, availB) {
 // Unified matching weights (skills-first configuration)
 const MATCHING_WEIGHTS = window.PEERFUSE_CONFIG?.app?.matchingWeights || {
   compPerMatch: 40,
-  availability: 30,
+  sameSkillPerMatch: 40,
+  availability: 50,
   preferredMode: 15,
   primaryGoal: 12,
   preferredFrequency: 12,
@@ -90,13 +91,32 @@ const MATCHING_WEIGHTS = window.PEERFUSE_CONFIG?.app?.matchingWeights || {
   studyPersonality: 10
 };
 
+// Time-of-day slots in order, so neighbouring slots can earn partial credit
+const TIME_SLOTS = ['6am-10am', '10am-2pm', '2pm-6pm', '6pm-10pm', 'late night (10pm+)'];
+
+// How much the time-of-day weight is scaled by the user's "How important is timing?" answer.
+// 'must' also removes anyone in a different slot from the results.
+const TIME_IMPORTANCE_MULTIPLIER = { must: 1.5, very: 1.5, important: 1, flexible: 0.4 };
+
+// Cap on skill points, whichever pairing mode is chosen
+const MAX_SKILL_SCORE = 80;
+
 /**
  * Score a pair of users and explain the score. This is the single source of
  * truth: calculateMatchScore and getScoreBreakdown both read from it, so the
  * number and the reasons shown to users can't drift apart.
- * @param {Object} userA - First user object
- * @param {Object} userB - Second user object
- * @returns {Object} {score, reasons, complementaryCount}
+ *
+ * Formula (A is the student searching, B is a candidate):
+ *   Score = Skills + Time + Σ(preference weights that match) + TimeZone − penalties
+ *   Skills = min(80, 40 × matching skills [× 1.2 when both scored < 50% in the quiz])
+ *            where "matching skills" depends on A's choice:
+ *            complementary → B strong where A is weak, or the reverse
+ *            same          → both weak in it (learn together) or both strong in it
+ *            both          → either kind counts
+ *   Time   = 50 × importance multiplier (same slot) or half of that (neighbouring slot)
+ * @param {Object} userA - Searching user, may carry skillPairing and timeImportance
+ * @param {Object} userB - Candidate user
+ * @returns {Object} {score, maxScore, reasons, complementaryCount, skillCount, excluded}
  */
 function evaluatePair(userA, userB) {
   const weights = MATCHING_WEIGHTS;
@@ -104,7 +124,7 @@ function evaluatePair(userA, userB) {
   // Normalize strings for comparison
   const norm = (s) => (s || '').toString().toLowerCase().trim();
   const normArr = (arr) => (
-    Array.isArray(arr) 
+    Array.isArray(arr)
       ? arr.map(s => norm(s)).filter(Boolean)
       : []
   );
@@ -113,6 +133,13 @@ function evaluatePair(userA, userB) {
   const aWeaknesses = normArr(userA.weaknesses);
   const bStrengths = normArr(userB.strengths);
   const bWeaknesses = normArr(userB.weaknesses);
+
+  // The searching user's priorities from the Find Buddy form (defaults keep old behaviour)
+  const skillPairing = ['complementary', 'same', 'both'].includes(userA.skillPairing)
+    ? userA.skillPairing : 'complementary';
+  const timeImportance = TIME_IMPORTANCE_MULTIPLIER[userA.timeImportance] !== undefined
+    ? userA.timeImportance : 'important';
+  const timeWeight = Math.round(weights.availability * TIME_IMPORTANCE_MULTIPLIER[timeImportance]);
 
   // Quiz flags are saved flat on the profile (preQuizStrugglingInStrengths /
   // preQuizStrugglingInWeaknesses); the nested preQuizResults shape is kept as a fallback
@@ -124,63 +151,93 @@ function evaluatePair(userA, userB) {
 
   let score = 0;
   let matchCount = 0; // Track total number of matching factors
+  let excluded = false; // True when a "must" rule rules this candidate out
   const reasons = [];
 
-  // 1. Availability match (highest priority - must align for scheduling)
-  if (norm(userA.availability) && norm(userA.availability) === norm(userB.availability)) {
-    score += weights.availability;
+  // 1. Time of day (major factor, weight set by the user's timing importance)
+  const slotA = TIME_SLOTS.indexOf(norm(userA.availability));
+  const slotB = TIME_SLOTS.indexOf(norm(userB.availability));
+  if (slotA !== -1 && slotA === slotB) {
+    score += timeWeight;
     matchCount++;
-    reasons.push(`✓ Same availability: ${userA.availability} (+${weights.availability})`);
+    reasons.push(`✓ Same time of day: ${userA.availability} (+${timeWeight})`);
+  } else if (timeImportance === 'must') {
+    excluded = true;
+  } else if (slotA !== -1 && slotB !== -1 && Math.abs(slotA - slotB) === 1) {
+    const half = Math.round(timeWeight / 2);
+    score += half;
+    matchCount++;
+    reasons.push(`✓ Neighbouring time slots: ${userA.availability} / ${userB.availability} (+${half})`);
   }
 
-  // 2. Complementary strengths/weaknesses (core matching logic)
+  // 2. Skills, counted the way the user asked for
   // If both people scored <50% on the side that connects them, they're at a
   // similar level, which is good for peer learning: 20% bonus per match.
-  const MAX_COMPLEMENTARY_SCORE = 80; // Maximum 80 points for complementary skills
-  const compMatches = [];
-  let complementaryScore = 0;
+  const skillLabels = [];
+  let complementaryCount = 0;
+  let skillScore = 0;
   let similarLevelBonus = false;
 
   // Skills are stored lowercase; show them as "Organic Chemistry" in reasons
   const titleCase = (text) => text.replace(/\b\w/g, (c) => c.toUpperCase());
 
-  const addComplementary = (label, neederStruggling, teacherStruggling) => {
-    compMatches.push(label);
-    if (complementaryScore >= MAX_COMPLEMENTARY_SCORE) return;
-    let matchScore = weights.compPerMatch; // 40 points per match
-    if (neederStruggling && teacherStruggling) {
+  const addSkill = (label, perMatch, bothStruggling) => {
+    skillLabels.push(label);
+    if (skillScore >= MAX_SKILL_SCORE) return;
+    let matchScore = perMatch;
+    if (bothStruggling) {
       matchScore *= 1.2;
       similarLevelBonus = true;
     }
-    // Cap the total at MAX_COMPLEMENTARY_SCORE
-    complementaryScore += Math.min(matchScore, MAX_COMPLEMENTARY_SCORE - complementaryScore);
+    skillScore += Math.min(matchScore, MAX_SKILL_SCORE - skillScore);
   };
 
-  // A's weaknesses that match B's strengths
-  aWeaknesses.forEach(weakness => {
-    if (bStrengths.includes(weakness)) {
-      addComplementary(`They can teach you ${titleCase(weakness)}`,
-        isStruggling(userA, 'Weaknesses'), isStruggling(userB, 'Strengths'));
-    }
-  });
+  if (skillPairing !== 'same') {
+    // A's weaknesses that match B's strengths
+    aWeaknesses.forEach(weakness => {
+      if (bStrengths.includes(weakness)) {
+        complementaryCount++;
+        addSkill(`They can teach you ${titleCase(weakness)}`, weights.compPerMatch,
+          isStruggling(userA, 'Weaknesses') && isStruggling(userB, 'Strengths'));
+      }
+    });
+    // B's weaknesses that match A's strengths
+    bWeaknesses.forEach(weakness => {
+      if (aStrengths.includes(weakness)) {
+        complementaryCount++;
+        addSkill(`You can teach them ${titleCase(weakness)}`, weights.compPerMatch,
+          isStruggling(userB, 'Weaknesses') && isStruggling(userA, 'Strengths'));
+      }
+    });
+  }
 
-  // B's weaknesses that match A's strengths
-  bWeaknesses.forEach(weakness => {
-    if (aStrengths.includes(weakness)) {
-      addComplementary(`You can teach them ${titleCase(weakness)}`,
-        isStruggling(userB, 'Weaknesses'), isStruggling(userA, 'Strengths'));
-    }
-  });
+  if (skillPairing !== 'complementary') {
+    const sameWeight = weights.sameSkillPerMatch ?? weights.compPerMatch;
+    // Both want to learn the same subject: study it together
+    aWeaknesses.forEach(skill => {
+      if (bWeaknesses.includes(skill)) {
+        addSkill(`You're both learning ${titleCase(skill)}`, sameWeight,
+          isStruggling(userA, 'Weaknesses') && isStruggling(userB, 'Weaknesses'));
+      }
+    });
+    // Both strong in the same subject: push each other further
+    aStrengths.forEach(skill => {
+      if (bStrengths.includes(skill)) {
+        addSkill(`You're both strong in ${titleCase(skill)}`, sameWeight,
+          isStruggling(userA, 'Strengths') && isStruggling(userB, 'Strengths'));
+      }
+    });
+  }
 
-  const complementaryCount = compMatches.length;
-  if (complementaryCount > 0) {
-    score += complementaryScore;
-    reasons.push(`✓ ${compMatches.join('; ')} (+${complementaryScore})`);
+  const skillCount = skillLabels.length;
+  if (skillCount > 0) {
+    score += skillScore;
+    reasons.push(`✓ ${skillLabels.join('; ')} (+${skillScore})`);
     if (similarLevelBonus) {
       reasons.push('✓ Similar quiz level on these skills (20% bonus included)');
     }
   }
-  // Note: Pairs with 0 complementary skills are filtered out in findBestMatch
+  // Note: Pairs with 0 matching skills are filtered out in findBestMatch
 
   // 3. Other preference matches
   if (norm(userA.preferredMode) && norm(userA.preferredMode) === norm(userB.preferredMode)) {
@@ -248,7 +305,12 @@ function evaluatePair(userA, userB) {
     reasons.push('✗ Only one preference in common (-50)');
   }
 
-  return { score, reasons, complementaryCount };
+  // Best possible score under this user's settings, so the card can show "x / max"
+  const maxScore = MAX_SKILL_SCORE + timeWeight + weights.preferredMode + weights.primaryGoal +
+    weights.preferredFrequency + weights.partnerPreference + weights.sessionLength +
+    10 /* same timezone */ + weights.studyPersonality;
+
+  return { score, maxScore, reasons, complementaryCount, skillCount, excluded };
 }
 
 /**
@@ -268,11 +330,14 @@ function calculateMatchScore(userA, userB) {
  * @returns {Object} Score details with reasons
  */
 function getScoreBreakdown(userA, userB) {
-  const { score, reasons, complementaryCount } = evaluatePair(userA, userB);
+  const { score, maxScore, reasons, complementaryCount, skillCount, excluded } = evaluatePair(userA, userB);
   return {
     total: score,
+    maxScore,
     reasons,
-    complementaryCount
+    complementaryCount,
+    skillCount,
+    excluded
   };
 }
 
@@ -323,10 +388,10 @@ function findBestMatch(targetUser, candidates, excludedIds = []) {
     };
   });
 
-  // HARD REQUIREMENT: Filter out pairs with zero complementary skills
-  // Students can't help each other if they have no complementary strengths/weaknesses
+  // HARD REQUIREMENTS: at least one skill of the kind the user asked for
+  // (complementary, same or either), and no "must" rule broken (e.g. time of day)
   const viableMatches = scoredMatches.filter(match => {
-    return match.breakdown && match.breakdown.complementaryCount > 0;
+    return match.breakdown && match.breakdown.skillCount > 0 && !match.breakdown.excluded;
   });
 
   // Sort by score (highest first)
@@ -400,16 +465,19 @@ function areUsersCompatible(userA, userB, minScore = 100) {
 /**
  * Get match quality badge based on score
  * @param {number} score - Match score
+ * @param {number} maxScore - Best possible score under the user's settings (default: no tweaks)
  * @returns {Object} Badge with text, color, and emoji
  */
-function getMatchQualityBadge(score) {
-  if (score >= 150) {
+function getMatchQualityBadge(score, maxScore = 209) {
+  // Judge by share of the best possible score, since the maximum changes with the user's settings
+  const percent = maxScore > 0 ? (score / maxScore) * 100 : 0;
+  if (percent >= 75) {
     return { text: 'Excellent Match', color: '#10b981', emoji: '🌟' };
-  } else if (score >= 120) {
+  } else if (percent >= 60) {
     return { text: 'Great Match', color: '#3b82f6', emoji: '✨' };
-  } else if (score >= 100) {
+  } else if (percent >= 50) {
     return { text: 'Good Match', color: '#8b5cf6', emoji: '👍' };
-  } else if (score >= 80) {
+  } else if (percent >= 40) {
     return { text: 'Fair Match', color: '#f59e0b', emoji: '🤝' };
   } else {
     return { text: 'Low Compatibility', color: '#ef4444', emoji: '⚠️' };

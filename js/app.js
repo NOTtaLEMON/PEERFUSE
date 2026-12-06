@@ -458,15 +458,12 @@ async function handleFindMatch() {
     username: currentUsername,
     strengths: profile.strengths,
     weaknesses: profile.weaknesses,
-    availability: profile.availability,
     preferredMode: profile.preferredMode,
     primaryGoal: profile.primaryGoal,
     preferredFrequency: profile.preferredFrequency,
     timeZone: profile.timeZone,
     // The search form starts from the profile; the user may adjust it per search
-    partnerPreference: document.getElementById('partnerPreference')?.value || profile.partnerPreference,
-    sessionLength: document.getElementById('sessionLength')?.value || profile.sessionLength,
-    studyPersonality: document.getElementById('studyPersonality')?.value || profile.studyPersonality
+    ...readMatchPreferences(profile)
   };
 
   try {
@@ -552,6 +549,24 @@ async function handleFindMatch() {
 }
 
 /**
+ * Read the Find Buddy form: the per-search preferences plus the match priorities
+ * (skill pairing mode and how much time of day matters), falling back to the profile
+ * @param {Object} profile - Saved profile used when a field is missing
+ * @returns {Object} Fields to merge into the searching user before scoring
+ */
+function readMatchPreferences(profile = {}) {
+  const value = (id) => document.getElementById(id)?.value;
+  return {
+    availability: value('matchAvailability') || profile.availability,
+    partnerPreference: value('partnerPreference') || profile.partnerPreference,
+    sessionLength: value('sessionLength') || profile.sessionLength,
+    studyPersonality: value('studyPersonality') || profile.studyPersonality,
+    skillPairing: value('skillPairing') || 'complementary',
+    timeImportance: value('timeImportance') || 'important'
+  };
+}
+
+/**
  * Show next match in the list (2nd best, 3rd best, etc.)
  */
 function showNextMatch() {
@@ -588,7 +603,8 @@ function showNextMatch() {
  */
 function renderMatchCard(match, heading) {
   const esc = window.UI.escapeHtml;
-  const badge = window.Matching.getMatchQualityBadge(match.score);
+  const maxScore = match.breakdown?.maxScore;
+  const badge = window.Matching.getMatchQualityBadge(match.score, maxScore);
   const reasons = match.breakdown?.reasons?.length
     ? match.breakdown.reasons.map(r => `<li>${esc(r)}</li>`).join('')
     : '<li>Complementary skills and preferences</li>';
@@ -601,7 +617,7 @@ function renderMatchCard(match, heading) {
           <h3 class="match-card-name">${esc(window.UI.displayNameFor(match.user))}</h3>
         </div>
         <div class="match-card-score">
-          <span class="match-points">${match.score} pts</span>
+          <span class="match-points">${match.score}${maxScore ? ` / ${maxScore}` : ''} pts</span>
           <span class="match-badge">${badge.emoji} ${esc(badge.text)}</span>
         </div>
       </div>
@@ -1560,6 +1576,7 @@ function setProfileMode(editing) {
 function syncMatchFormWithProfile(profile) {
   if (!profile) return;
   const fields = {
+    matchAvailability: profile.availability,
     partnerPreference: profile.partnerPreference,
     sessionLength: profile.sessionLength,
     studyPersonality: profile.studyPersonality
@@ -1796,8 +1813,9 @@ async function handleRematchRequest(currentMatch) {
     console.log(`Excluding ${rejectedIds.length} rejected matches:`, rejectedIds);
 
     // Use findRematch with exclusion list
+    // Apply the same Find Buddy choices as the first search
     const rematchResult = window.Matching.findRematch(
-      currentUserProfile,
+      { ...currentUserProfile, ...readMatchPreferences(currentUserProfile) },
       allCandidates,
       rejectedIds,
       10

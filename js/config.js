@@ -22,7 +22,8 @@ const appConfig = {
   // Matching algorithm weights
   matchingWeights: {
     compPerMatch: 40,       // Complementary skill matching (40 points each, max 80 total)
-    availability: 30,       // Availability overlap
+    sameSkillPerMatch: 40,  // Shared skill matching (40 points each, max 80 total)
+    availability: 50,       // Time of day (scaled by how important the user says timing is)
     preferredMode: 15,      // Preferred study mode
     primaryGoal: 12,        // Primary academic goal
     preferredFrequency: 12, // Session frequency

@@ -314,8 +314,8 @@
     <section class="card" id="match-section">
       <h2>🔍 Find Your Perfect Study Buddy</h2>
       <p class="text-muted">
-        We'll use your profile to find someone whose strengths complement your weaknesses. 
-        You can fine-tune your preferences below.
+        We'll use your profile to find someone who can learn with you: by default, someone whose
+        strengths complement your weaknesses. Choose how skills and timing should count below.
       </p>
 
       <form id="simpleMatchForm" onsubmit="return false;">
@@ -353,6 +353,39 @@
               <option>Competitive</option>
               <option>Collaborative</option>
               <option>Independent learner</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Match priorities: these change the weights in the matching formula -->
+        <div class="three-col">
+          <div>
+            <label for="skillPairing">Skill pairing</label>
+            <select id="skillPairing">
+              <option value="complementary">Complementary (we teach each other)</option>
+              <option value="same">Same skills (we study the same subjects)</option>
+              <option value="both">Either works</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="matchAvailability">Time of day</label>
+            <select id="matchAvailability">
+              <option>6AM-10AM</option>
+              <option>10AM-2PM</option>
+              <option>2PM-6PM</option>
+              <option>6PM-10PM</option>
+              <option>Late night (10PM+)</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="timeImportance">How important is timing?</label>
+            <select id="timeImportance">
+              <option value="must">Must be the same slot</option>
+              <option value="very">Very important</option>
+              <option value="important" selected>Important</option>
+              <option value="flexible">I'm flexible</option>
             </select>
           </div>
         </div>
@@ -598,9 +631,9 @@
   <script src="js/config.js"></script>
   <script src="js/firebase-helpers.js"></script>
   <script src="js/auth.js"></script>
-  <script src="js/matching.js"></script>
+  <script src="js/matching.js?v=2.0"></script>
   <script src="js/ui.js"></script>
   <script src="js/ai-tools.js"></script>
-  <script src="js/app.js?v=2.2"></script>
+  <script src="js/app.js?v=2.3"></script>
 </body>
 </html>

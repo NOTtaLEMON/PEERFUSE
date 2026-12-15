@@ -1,6 +1,15 @@
 # Progress log
 
 ### 2026-12-15 (Asia/Kolkata)
+- Did: Paper references moved to BibTeX (17 entries, each checked online); related work rewritten around peer tutoring and group-formation research
+- Did: Dropped 3 old references that could not be verified (Tolmie 1996, Cheung 2011, Okely 2024) and corrected Zhao 2021 (IEEE SmartWorld, pp. 598-605)
+- Did: Packaged the paper for Overleaf (deliverables/paper/peerfuse_overleaf.zip: main.tex + references.bib)
+- Status: On track
+- Next: Update the report and poster reference lists to match the paper; fill the remaining placeholders
+- Deadline: none known
+- Blockers: none
+
+### 2026-12-15 (Asia/Kolkata)
 - Did: Wrote the research paper in LaTeX (IEEE format, 6 pages, formulae and TikZ/pgfplots diagrams) and built its PDF
 - Did: Built the EL report (Word + PDF, sample report's format) and the EL poster (RVCE template, pptx + PDF) in deliverables/
 - Did: Added simulate_current_matching.js; re-ran 500-profile simulation of the current formula (time weight 30 -> 50 lifts same-slot best matches 68.8% -> 86.6%)

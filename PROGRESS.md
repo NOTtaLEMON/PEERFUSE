@@ -1,5 +1,14 @@
 # Progress log
 
+### 2026-12-15 (Asia/Kolkata)
+- Did: Wrote the research paper in LaTeX (IEEE format, 6 pages, formulae and TikZ/pgfplots diagrams) and built its PDF
+- Did: Built the EL report (Word + PDF, sample report's format) and the EL poster (RVCE template, pptx + PDF) in deliverables/
+- Did: Added simulate_current_matching.js; re-ran 500-profile simulation of the current formula (time weight 30 -> 50 lifts same-slot best matches 68.8% -> 86.6%)
+- Status: On track
+- Next: Fill the placeholders (guide name, course name/code, poster theme, declaration date) and confirm teammates' emails in the paper
+- Deadline: none known
+- Blockers: none
+
 ### 2026-12-13 (Asia/Kolkata)
 - Did: Find Buddy form now drives the matching formula (skill pairing mode, time of day, timing importance; time of day weighted 50, up to 75), pushed as bf9ebc3
 - Did: Traced where feedback is stored (Realtime Database `feedback/<id>`) and documented the scoring formula for the demo

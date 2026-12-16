@@ -1,6 +1,14 @@
 # Progress log
 
 ### 2026-12-16 (Asia/Kolkata)
+- Did: DTL report chapter 1 now argues the problem from the preliminary survey (new 1.2 with 4 figures incl. pie charts); section 4.4 expanded with Survey B pies/bars and a 10-row finding-to-design table
+- Did: Cut report formulae from 12 to 2 (total score and time-of-day rule), rest rewritten as plain text; contents page updated (24 pages)
+- Status: On track
+- Next: Team review of the report; fill the declaration date before printing
+- Deadline: none known
+- Blockers: none
+
+### 2026-12-16 (Asia/Kolkata)
 - Did: Updated the team's DTL report with real survey results (new section 4.4 with two charts and a finding-to-design table), societal relevance, 13 verified references and corrected contents page
 - Did: Updated the team's DTL poster: survey-based problem definition, survey chart in results, survey-led conclusions and 6 verified references (layout unchanged)
 - Status: On track

@@ -1,5 +1,13 @@
 # Progress log
 
+### 2026-12-16 (Asia/Kolkata)
+- Did: Analysed both survey exports (202 + 56 responses) into deliverables/survey/PeerFuse_Survey_Findings.md for LLM context
+- Did: Rewrote the paper to be survey-led and less technical (new survey section, finding-to-design table, societal relevance section); repackaged the Overleaf zip, old version kept as peerfuse_paper_technical_v1.tex
+- Status: On track
+- Next: Update report and poster to the new survey numbers and reference list; fill remaining placeholders
+- Deadline: none known
+- Blockers: none
+
 ### 2026-12-15 (Asia/Kolkata)
 - Did: Paper references moved to BibTeX (17 entries, each checked online); related work rewritten around peer tutoring and group-formation research
 - Did: Dropped 3 old references that could not be verified (Tolmie 1996, Cheung 2011, Okely 2024) and corrected Zhao 2021 (IEEE SmartWorld, pp. 598-605)

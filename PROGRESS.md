@@ -1,5 +1,13 @@
 # Progress log
 
+### 2026-12-17 (Asia/Kolkata)
+- Did: Built the final DTL presentation (36 slides, same RVCE template) covering all five Design Thinking phases: Empathize, Define, Ideate, Prototype and Test/Iterate
+- Did: All survey numbers updated to the final counts (202 + 56); old Google Forms chart images replaced with fresh pies; new slides for the problem statement, ideas weighed, survey-to-design mapping, one matching slide, app screenshots, Survey B results, concerns, quotes and what changed
+- Status: On track
+- Next: Team rehearsal of the final presentation; fill the report's declaration date before printing
+- Deadline: none known
+- Blockers: none
+
 ### 2026-12-16 (Asia/Kolkata)
 - Did: DTL poster Problem Definition: added a survey pie chart (89% study alone) and shortened the text to four one-line findings; built on the team's latest poster edits
 - Status: On track

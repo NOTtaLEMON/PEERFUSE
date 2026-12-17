@@ -1,6 +1,13 @@
 # Progress log
 
 ### 2026-12-17 (Asia/Kolkata)
+- Did: Cut the final DTL presentation to 20 slides: 4 on the need-finding survey, 6 on Survey B and matching results; positive verbatim feedback only; new features-wanted chart and simulated matching-results slide; 36-slide version kept
+- Status: On track
+- Next: Team rehearsal; add real usage counts from the Firebase console if wanted
+- Deadline: none known
+- Blockers: none
+
+### 2026-12-17 (Asia/Kolkata)
 - Did: Built the final DTL presentation (36 slides, same RVCE template) covering all five Design Thinking phases: Empathize, Define, Ideate, Prototype and Test/Iterate
 - Did: All survey numbers updated to the final counts (202 + 56); old Google Forms chart images replaced with fresh pies; new slides for the problem statement, ideas weighed, survey-to-design mapping, one matching slide, app screenshots, Survey B results, concerns, quotes and what changed
 - Status: On track

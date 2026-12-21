@@ -1,5 +1,12 @@
 # Progress log
 
+### 2026-12-21 (Asia/Kolkata)
+- Did: Added the faculty guide as fifth author of the research paper; centred the author rows; rebuilt the PDF and Overleaf zip
+- Status: On track
+- Next: Confirm the guide's department and email for the author block
+- Deadline: none known
+- Blockers: none
+
 ### 2026-12-17 (Asia/Kolkata)
 - Did: Cut the final DTL presentation to 20 slides: 4 on the need-finding survey, 6 on Survey B and matching results; positive verbatim feedback only; new features-wanted chart and simulated matching-results slide; 36-slide version kept
 - Status: On track

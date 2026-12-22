@@ -13,6 +13,16 @@
   const EXPLANATION = /^[\s*_>]*Explanation[\s*_]*:?[\s*_]*/i;
   const DIFFICULTY = /^[\s*_]*(?:[[(]\s*(?:strength|weakness|easy|medium|hard)\b[^\])]*[\])]|(?:easy|medium|hard)[\s*_]*:)[\s*_:]*/i;
 
+  // The same labels without brackets: in capitals ("EASY What is..."), or alone on their line
+  const BARE_DIFFICULTY = /^[\s*_]*(?:STRENGTH|WEAKNESS|EASY|MEDIUM|HARD)(?=[\s*_]|$)[\s*_]*|^[\s*_]*(?:[Ee]asy|[Mm]edium|[Hh]ard)[\s*_]*$/;
+  const withoutDifficulty = (line) => (DIFFICULTY.test(line) ? line.replace(DIFFICULTY, '') : line.replace(BARE_DIFFICULTY, ''));
+
+  // Signs that the AI changed its mind halfway: its answer can't be trusted
+  const SECOND_THOUGHTS = /\bwait,|\blet['’]?s (?:re-?\w+|check the question|change the|fix)|\bI need to (?:ensure|fix|correct|re-?\w+)|\bmy mistake\b/i;
+  const SECOND_ANSWER = /^[\s*_]*Correct Answer[\s*_]*:/i;
+  /** An explanation that was cut off inside a formula would show up as raw LaTeX. */
+  const cutOff = (text) => (text.match(/(?<!\\)\$/g) || []).length % 2 === 1 && text.slice(text.lastIndexOf('$')).includes('\\');
+
   const linesOf = (text) => String(text || '').split(/\r?\n/).map((line) => line.trim()).filter((line) => line && !RULE.test(line));
   /** Remove a bold mark whose partner was cut off together with a label. */
   const tidy = (text) => {
@@ -39,7 +49,7 @@
   function readQuestion(block) {
     const [heading, ...rest] = linesOf(block);
     const first = heading.replace(/^[\s*#_>]*(?:Question\s+|Q)?\d+[\s*_:.)-]*/i, '');
-    const lines = [first, ...rest].map((line, i) => (i < 2 ? line.replace(DIFFICULTY, '') : line)).filter(Boolean).flatMap(splitOptions);
+    const lines = [first, ...rest].map((line, i) => (i < 2 ? withoutDifficulty(line) : line)).filter(Boolean).flatMap(splitOptions);
 
     let question = [];
     let options = [];
@@ -70,11 +80,13 @@
 
     const texts = options.map((o) => tidy(o.text));
     const letter = (answer || '').match(LETTER);
+    const reason = tidy(explanation.join(' '));
+    const unsure = SECOND_THOUGHTS.test(reason) || explanation.some((line) => SECOND_ANSWER.test(line));
     return {
       question: tidy(question.join(' ')),
       options: texts,
-      correct: letter ? 'ABCD'.indexOf(letter[1].toUpperCase()) : texts.indexOf(tidy(answer || '')),
-      explanation: tidy(explanation.join(' '))
+      correct: unsure ? -1 : letter ? 'ABCD'.indexOf(letter[1].toUpperCase()) : texts.indexOf(tidy(answer || '')),
+      explanation: cutOff(reason) ? '' : reason
     };
   }
 
@@ -115,8 +127,8 @@
     linesOf(content).forEach((line) => {
       const unnumbered = line.replace(/^[\s*#_>]*(?:(?:Question\s+|Q)\d+[.):]*|\d+[.)])[\s*_]*/i, '');
       const answer = line.match(/^[\s*_]*Answer[\s*_]*:[\s*_]*(.*)$/i);
-      if (DIFFICULTY.test(unnumbered)) {
-        cards.push({ question: unnumbered.replace(DIFFICULTY, ''), answer: '' });
+      if (DIFFICULTY.test(unnumbered) || BARE_DIFFICULTY.test(unnumbered)) {
+        cards.push({ question: withoutDifficulty(unnumbered), answer: '' });
         part = 'question';
       } else if (cards.length) {
         if (answer) part = 'answer';

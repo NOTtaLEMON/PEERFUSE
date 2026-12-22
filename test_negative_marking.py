@@ -3,9 +3,6 @@ TEST: Skills First with Negative Marking
 Compare to: 1) Skills First without negative marking, 2) All Equal
 """
 
-import sys
-sys.path.insert(0, 'c:\\Users\\ragha\\Documents\\CODE\\PEERFUSE')
-
 from simulate_matching import simulate_matching_with_config, WEIGHT_CONFIGS
 import random
 
@@ -13,9 +10,9 @@ import random
 random.seed(42)
 
 # Get the three configs to compare
-skills_first = next(c for c in WEIGHT_CONFIGS if c['name'] == 'Skills First')
-skills_first_negative = next(c for c in WEIGHT_CONFIGS if c['name'] == 'Skills First + Negative Marking')
-all_equal = next(c for c in WEIGHT_CONFIGS if c['name'] == 'All Equal')
+skills_first = next(c for c in WEIGHT_CONFIGS if c['name'] == 'Skills First (Original)')
+skills_first_negative = {**skills_first, 'name': 'Skills First + Negative Marking', 'negative_marking': True}
+all_equal = {'name': 'All Equal', 'weights': {**{key: 20 for key in skills_first['weights']}, 'compPerMatch': 25}}
 
 print("\n" + "="*100)
 print("NEGATIVE MARKING TEST: Skills First Comparison")

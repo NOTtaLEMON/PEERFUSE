@@ -1,62 +1,36 @@
-# PeerFuse Backend
+# PeerFuse backend
 
-Flask backend server for handling Gemini AI requests securely.
+A small Flask server that keeps the AI key private and sends study requests to an OpenAI-compatible AI service (Groq by default).
 
-## Setup
+## Run it
 
-1. **Install Python dependencies:**
-   ```bash
-   cd backend
-   pip install -r requirements.txt
-   ```
+```bash
+cd backend
+pip install -r requirements.txt
+```
 
-2. **Configure API key:**
-   - Copy `.env.example` to `.env`
-   - Add your Gemini API key to `.env`:
-     ```
-     GEMINI_API_KEY=your_actual_api_key_here
-     ```
+Copy `.env.example` to `.env`, set `AI_API_KEY`, then:
 
-3. **Run the server:**
-   ```bash
-   python app.py
-   ```
+```bash
+python app.py
+```
 
-   Server will start on `http://localhost:5000`
+It runs on http://localhost:5000. The site uses it automatically when opened from localhost.
 
-## API Endpoints
+## Routes
 
-### Health Check
-- **GET** `/health`
-- Returns: `{"status": "ok", "message": "PeerFuse Backend is running"}`
+All `POST` routes take and return JSON. The text is in `content`.
 
-### Generate Notes
-- **POST** `/generate-notes`
-- Body: `{"topic": "Integration"}`
-- Returns: `{"success": true, "topic": "Integration", "content": "..."}`
+| Route | Body |
+|---|---|
+| `GET /health` | |
+| `POST /generate-subject-quiz` | `{"subject": "Calculus", "count": 5}` (`count` is 5 or 10) |
+| `POST /generate-notes` | `{"topic": "Integration"}` |
+| `POST /generate-flashcards` | `{"topic": "Integration"}` |
+| `POST /generate-quiz` | `{"topic": "Integration"}` |
+| `POST /generate-presession-quiz` | `{"strengths": [...], "weaknesses": [...]}` (no longer used by the site) |
+| `POST /generate-match-explanation` | `{"userA": {...}, "userB": {...}}` (no longer used by the site) |
 
-### Generate Flashcards
-- **POST** `/generate-flashcards`
-- Body: `{"topic": "Python Functions"}`
-- Returns: `{"success": true, "topic": "Python Functions", "content": "..."}`
+## Settings
 
-### Generate Quiz
-- **POST** `/generate-quiz`
-- Body: `{"topic": "Data Structures"}`
-- Returns: `{"success": true, "topic": "Data Structures", "content": "..."}`
-
-### Generate Match Explanation
-- **POST** `/generate-match-explanation`
-- Body: `{"userA": {...}, "userB": {...}}`
-- Returns: `{"success": true, "content": "..."}`
-
-## Security
-
-- ✅ API key stored in `.env` file (not committed to git)
-- ✅ CORS enabled for frontend requests
-- ✅ No API keys exposed to frontend
-- ✅ Error handling for all endpoints
-
-## Development
-
-The server runs in debug mode by default. For production, set `debug=False` in `app.py`.
+`AI_API_KEY`, `AI_BASE_URL`, `AI_MODEL` and `ALLOWED_ORIGINS`. See `.env.example`.

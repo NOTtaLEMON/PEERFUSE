@@ -1,5 +1,13 @@
 # Progress log
 
+### 2026-12-22 (Asia/Kolkata)
+- Did: Rebuilt the site as a study platform: 8 engineering domains, subject pages, group study rooms, buddy chat, shared study space and progress page
+- Did: Fixed the matching bugs (time zones, quiz levels, same-name students), locked down the database rules, and added tests
+- Status: Not committed or deployed yet
+- Next: Deploy backend, database rules and site together; update the simulation figures in the paper and report (68.8% to 86.6% is now 71.2% to 88.0%)
+- Deadline: none known
+- Blockers: none
+
 ### 2026-12-21 (Asia/Kolkata)
 - Did: Added the faculty guide as fifth author of the research paper; centred the author rows; rebuilt the PDF and Overleaf zip
 - Status: On track

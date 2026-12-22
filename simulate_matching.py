@@ -5,7 +5,10 @@ Tests multiple weight configurations to find optimal balance
 
 import random
 import json
+import sys
 from collections import defaultdict
+
+sys.stdout.reconfigure(encoding='utf-8')  # the Windows console can't print the symbols otherwise
 
 # Weight configurations to test (30 variations)
 # Focused on finding optimal variations around Skills First philosophy
@@ -556,56 +559,6 @@ def run_all_simulations():
             print(con)
         
         print()
-    
-    # ========================================================================
-    # DEVIL'S ADVOCATE
-    # ========================================================================
-    print("\n" + "="*90)
-    print("🔥 DEVIL'S ADVOCATE: WHY EACH APPROACH MIGHT FAIL")
-    print("="*90 + "\n")
-    
-    # Case against Skills First
-    skills_first = next(r for r in results if r['config_name'] == 'Skills First')
-    print(f"AGAINST 'Skills First':")
-    print(f"  • What if complementary skills don't guarantee good sessions?")
-    print(f"  • If availability doesn't match (only {WEIGHT_CONFIGS[1]['weights']['availability']} pts), sessions won't happen")
-    print(f"  • Students with conflicting schedules will get matched and frustrated")
-    print(f"  • Real-world: \"Great match on paper, but we can never meet!\"")
-    print(f"  • Only {skills_first['excellent_pct']:.1f}% excellent matches - is that enough?")
-    print()
-    
-    # Case against High Minimum
-    high_min = next(r for r in results if r['config_name'] == 'High Minimum')
-    print(f"AGAINST 'High Minimum':")
-    print(f"  • Tries to do everything, masters nothing")
-    print(f"  • With {len(WEIGHT_CONFIGS[14]['weights'])} factors all weighted similarly, what's the priority?")
-    print(f"  • Highest excellent% ({high_min['excellent_pct']:.1f}%) but only {high_min['usable_80_pct']:.1f}% usable overall")
-    print(f"  • Real-world: \"We match on everything except the one thing I care about\"")
-    print(f"  • May create analysis paralysis - students don't know why they matched")
-    print()
-    
-    # Case against Availability First
-    avail_first = next(r for r in results if r['config_name'] == 'Availability First')
-    print(f"AGAINST 'Availability First':")
-    print(f"  • Scheduling alignment means nothing if they can't help each other")
-    print(f"  • Only {avail_first['usable_80_pct']:.1f}% usable - worst usability!")
-    print(f"  • Complementary skills get only {WEIGHT_CONFIGS[0]['weights']['compPerMatch']} pts vs {WEIGHT_CONFIGS[0]['weights']['availability']} for availability")
-    print(f"  • Real-world: \"We meet at the same time but neither knows what the other needs\"")
-    print(f"  • Average score {avail_first['avg_score']:.1f} - one of the lowest")
-    print()
-    
-    # Case for a middle ground
-    print(f"CASE FOR MIDDLE GROUND (Balanced or Triple Core):")
-    balanced = next(r for r in results if r['config_name'] == 'Balanced')
-    triple = next(r for r in results if r['config_name'] == 'Triple Core')
-    print(f"  • Balanced: {balanced['avg_score']:.1f} avg, {balanced['usable_80_pct']:.1f}% usable")
-    print(f"  • Triple Core: {triple['avg_score']:.1f} avg, {triple['usable_80_pct']:.1f}% usable")
-    print(f"  • Avoids extremes - students get matches that work on multiple dimensions")
-    print(f"  • Real-world: \"We can meet, we help each other, and we have the same goals\"")
-    print(f"  • More holistic matching may lead to better long-term partnerships")
-    print()
-    
-    print("="*90 + "\n\n")
     
     # ========================================================================
     # STATISTICAL COMPARISON

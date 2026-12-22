@@ -586,6 +586,28 @@ GENERATE ALL 20 NOW - DO NOT STOP UNTIL YOU REACH QUESTION 20:"""
         )
         return ai_error_response(e, 'the quiz')
 
+QUESTION_START = re.compile(r'^(?=[ \t*#_]*Question\s+\d+)', re.MULTILINE | re.IGNORECASE)
+WORKING = re.compile(r'^[ \t*_]*Working[ \t*_]*:[ \t*_]*(.*?)(?=^[ \t*_(]*A[ \t*_]*[).:])',
+                     re.MULTILINE | re.DOTALL | re.IGNORECASE)
+
+
+def working_to_explanation(text):
+    """Move each question's "Working:" from before its options to an "Explanation:" at the end.
+
+    The AI solves a question before it writes the options, because it often marked a wrong
+    answer when it had to choose first and explain later. Students must not see the solution
+    above the options, so it goes to the end, where the explanation belongs.
+    """
+    questions = []
+    for question in QUESTION_START.split(text):
+        found = WORKING.search(question)
+        if found:
+            working = ' '.join(found.group(1).split())
+            question = f'{question[:found.start()]}{question[found.end():].rstrip()}\nExplanation: {working}\n\n'
+        questions.append(question)
+    return ''.join(questions).strip()
+
+
 @app.route('/generate-subject-quiz', methods=['POST', 'OPTIONS'])
 def generate_subject_quiz():
     """Generate a short multiple-choice quiz on one subject.
@@ -621,6 +643,8 @@ def generate_subject_quiz():
 RULES:
 - Cover different topics within the subject. Start easy and get harder.
 - Every question must require applying a concept (a short calculation or a reasoning step), not recalling a definition.
+- Solve each question in "Working" BEFORE you write its options. Copy the result of the working into one option, and make the other three clearly wrong.
+- Choose questions that can be solved in one or two short steps. If the working does not come out cleanly, use a simpler question instead.
 - Exactly one option is correct. Vary which letter is correct.
 
 MATH FORMAT: write every mathematical expression in LaTeX wrapped in $...$, for example $e^{{x^2}}$. Never write LaTeX without the $ signs.
@@ -628,16 +652,16 @@ MATH FORMAT: write every mathematical expression in LaTeX wrapped in $...$, for 
 FORMAT for EVERY question, with nothing before or after:
 Question [N] [EASY/MEDIUM/HARD]
 [Question text on one line]
+Working: [the solution in one or two short sentences, ending with the result]
 A) [Option]
 B) [Option]
 C) [Option]
 D) [Option]
-Correct Answer: [A/B/C/D]
-Explanation: [one short sentence]"""
+Correct Answer: [letter of the option that equals the result of the working]"""
 
         response = safe_generate_content(
             prompt, max_tokens=count * QUIZ_TOKENS_PER_QUESTION, use_cache=False)
-        return jsonify({'success': True, 'subject': subject, 'content': response.text}), 200
+        return jsonify({'success': True, 'subject': subject, 'content': working_to_explanation(response.text)}), 200
 
     except HTTPException as e:
         return jsonify({'success': False, 'error': e.name}), e.code

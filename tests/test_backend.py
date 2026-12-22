@@ -23,6 +23,19 @@ class BackendTest(unittest.TestCase):
         self.assertEqual(answers, ['first', 'second'])
         self.assertIn('EXACTLY 5', ai.call_args[0][0])
 
+    def test_quiz_working_is_shown_after_the_answer(self):
+        def question(n, working):
+            return f'Question {n} [EASY]\nWhat is $x$?\n{working}A) 1\nB) 2\nC) 3\nD) 4\nCorrect Answer: B'
+        ai_text = '\n\n'.join([question(1, 'Working: Halve $4$.\nSo $x = 2$.\n'), question(2, '**Working:** It is 2.\n'),
+                               question(3, ''), 'Question 4 HARD\nWhat?\nWorking: cut off he'])
+        with mock.patch.object(backend, 'call_ai', return_value=ai_text):
+            content = self.post('/generate-subject-quiz', {'subject': 'Calculus'}).get_json()['content']
+        first, second, third, fourth = content.split('\n\n')
+        self.assertEqual(first, question(1, '') + '\nExplanation: Halve $4$. So $x = 2$.')
+        self.assertEqual(second, question(2, '') + '\nExplanation: It is 2.')
+        self.assertEqual(third, question(3, ''))
+        self.assertNotIn('A)', fourth)  # incomplete, so the site leaves it out
+
     def test_notes_are_cached(self):
         with mock.patch.object(backend, 'call_ai', return_value='notes') as ai:
             for _ in range(2):

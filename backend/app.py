@@ -64,6 +64,8 @@ AI_TIMEOUT_SECONDS = 45
 # Groq's free tier also allows only about 1,000 output tokens per minute in total.
 TOKEN_BUDGETS = {'notes': 1500, 'flashcards': 700, 'quiz': 900}
 PRESESSION_QUIZ_TOKENS = 3500
+QUIZ_TOKENS_PER_QUESTION = 190
+QUIZ_LENGTHS = (5, 10)
 # Wait suggested when the provider reports a per-minute budget but gives no time
 PER_MINUTE_LIMIT_WAIT_SECONDS = 15
 if not AI_API_KEY:
@@ -141,6 +143,14 @@ def clean_skill_list(value):
     return skills, None
 
 
+def read_json():
+    """The JSON body, or None if it is missing, malformed or nested too deeply to read."""
+    try:
+        return request.get_json(silent=True)
+    except RecursionError:
+        return None
+
+
 def enforce_usage_cap():
     """Return None if the request may proceed, else a (response, status) to send back."""
     if not USAGE_CAP_ENABLED:
@@ -189,6 +199,7 @@ def root():
             'notes': '/generate-notes',
             'flashcards': '/generate-flashcards',
             'quiz': '/generate-quiz',
+            'subject_quiz': '/generate-subject-quiz',
             'presession_quiz': '/generate-presession-quiz'
         }
     }), 200
@@ -297,15 +308,16 @@ def is_retryable(error):
     return any(marker in text for marker in RETRYABLE_TEXT_MARKERS)
 
 
-def safe_generate_content(prompt, max_retries=3, max_tokens=None):
+def safe_generate_content(prompt, max_retries=3, max_tokens=None, use_cache=True):
     """
     Generate content with the AI provider. Retries only temporary errors, waiting longer each
     time (capped, with a little randomness); successful answers are cached by a
-    normalized form of the prompt.
+    normalized form of the prompt. Pass use_cache=False where a repeat request should
+    get a new answer (a retaken quiz must not show the same questions again).
     """
     # Normalize so prompts that differ only in case or spacing share one cache entry
     cache_key = hash(' '.join(prompt.lower().split()))
-    if cache_key in request_cache:
+    if use_cache and cache_key in request_cache:
         logger.info("Returning cached response")
         return request_cache[cache_key]
 
@@ -322,7 +334,9 @@ def safe_generate_content(prompt, max_retries=3, max_tokens=None):
             wrapped = ResponseWrapper(text)
 
             # Cache successful response
-            if len(request_cache) < MAX_CACHE_SIZE:
+            if not use_cache:
+                pass
+            elif len(request_cache) < MAX_CACHE_SIZE:
                 request_cache[cache_key] = wrapped
             else:
                 request_cache.clear()
@@ -450,7 +464,7 @@ def generate_content():
         if blocked:
             return blocked
 
-        data = request.get_json(silent=True)
+        data = read_json()
         if not isinstance(data, dict) or not data:
             return jsonify({'error': 'No JSON data provided'}), 400
 
@@ -504,7 +518,7 @@ def generate_presession_quiz():
         if blocked:
             return blocked
 
-        data = request.get_json(silent=True)
+        data = read_json()
         if not isinstance(data, dict) or not data:
             return jsonify({'error': 'No JSON data provided'}), 400
 
@@ -555,7 +569,7 @@ Explanation: [one short sentence]
 
 GENERATE ALL 20 NOW - DO NOT STOP UNTIL YOU REACH QUESTION 20:"""
 
-        response = safe_generate_content(prompt, max_tokens=PRESESSION_QUIZ_TOKENS)
+        response = safe_generate_content(prompt, max_tokens=PRESESSION_QUIZ_TOKENS, use_cache=False)
         response_text = response.text if hasattr(response, 'text') else str(response)
 
         logger.info("Successfully generated pre-session quiz")
@@ -571,6 +585,66 @@ GENERATE ALL 20 NOW - DO NOT STOP UNTIL YOU REACH QUESTION 20:"""
             f"Error generating pre-session quiz: {str(e)}\n{traceback.format_exc()}"
         )
         return ai_error_response(e, 'the quiz')
+
+@app.route('/generate-subject-quiz', methods=['POST', 'OPTIONS'])
+def generate_subject_quiz():
+    """Generate a short multiple-choice quiz on one subject.
+
+    Body: {"subject": "Data Structures", "count": 5}; count is 5 or 10.
+    """
+    if request.method == 'OPTIONS':
+        return '', 200
+
+    try:
+        blocked = enforce_usage_cap()
+        if blocked:
+            return blocked
+
+        data = read_json()
+        if not isinstance(data, dict) or not data:
+            return jsonify({'error': 'No JSON data provided'}), 400
+
+        subject = data.get('subject')
+        if not isinstance(subject, str) or not subject.strip():
+            return jsonify({'error': 'Subject is required'}), 400
+        subject = ' '.join(subject.split())
+        if len(subject) > MAX_SKILL_LENGTH:
+            return jsonify({'error': f'Subject must be at most {MAX_SKILL_LENGTH} characters'}), 400
+
+        count = data.get('count', QUIZ_LENGTHS[0])
+        if isinstance(count, bool) or count not in QUIZ_LENGTHS:
+            return jsonify({'error': 'Count must be 5 or 10'}), 400
+
+        logger.info(f"Generating {count}-question quiz for subject: {subject}")
+        prompt = f"""Create EXACTLY {count} multiple-choice questions about "{subject}" for an undergraduate engineering student (first or second year).
+
+RULES:
+- Cover different topics within the subject. Start easy and get harder.
+- Every question must require applying a concept (a short calculation or a reasoning step), not recalling a definition.
+- Exactly one option is correct. Vary which letter is correct.
+
+MATH FORMAT: write every mathematical expression in LaTeX wrapped in $...$, for example $e^{{x^2}}$. Never write LaTeX without the $ signs.
+
+FORMAT for EVERY question, with nothing before or after:
+Question [N] [EASY/MEDIUM/HARD]
+[Question text on one line]
+A) [Option]
+B) [Option]
+C) [Option]
+D) [Option]
+Correct Answer: [A/B/C/D]
+Explanation: [one short sentence]"""
+
+        response = safe_generate_content(
+            prompt, max_tokens=count * QUIZ_TOKENS_PER_QUESTION, use_cache=False)
+        return jsonify({'success': True, 'subject': subject, 'content': response.text}), 200
+
+    except HTTPException as e:
+        return jsonify({'success': False, 'error': e.name}), e.code
+    except Exception as e:
+        logger.error(f"Error generating subject quiz: {str(e)}\n{traceback.format_exc()}")
+        return ai_error_response(e, 'the quiz')
+
 
 if __name__ == '__main__':
     import sys

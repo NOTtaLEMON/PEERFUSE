@@ -1,71 +1,50 @@
 /**
- * PeerFuse Configuration
- * 
- * SECURITY WARNING: This file contains API keys for demo purposes only.
- * For production, move these to environment variables or a backend service.
+ * PeerFuse configuration.
+ *
+ * The Firebase web config below is public by design: it only says which project to talk to.
+ * What protects the data is database.rules.json, which must be deployed to the project.
  */
+(function () {
+  const isLocal = ['localhost', '127.0.0.1'].includes(window.location.hostname);
+  const params = new URLSearchParams(window.location.search);
+  // http://localhost:8000/?emulator uses the local Firebase emulators instead of real data
+  const useEmulator = isLocal && params.has('emulator');
 
-// Firebase Configuration
-const firebaseConfig = {
-  apiKey: "AIzaSyCL4_TNQlEaAXxwfHssGJJTjMDBaMeicFY",
-  authDomain: "peerfuse.firebaseapp.com",
-  databaseURL: "https://peerfuse-default-rtdb.asia-southeast1.firebasedatabase.app",
-  projectId: "peerfuse",
-  storageBucket: "peerfuse.firebasestorage.app",
-  messagingSenderId: "988908506888",
-  appId: "1:988908506888:web:318514adde43a5b327e6bd",
-  measurementId: "G-YW68EEWEC9"
-};
+  const firebaseConfig = {
+    apiKey: "AIzaSyCL4_TNQlEaAXxwfHssGJJTjMDBaMeicFY",
+    authDomain: "peerfuse.firebaseapp.com",
+    databaseURL: "https://peerfuse-default-rtdb.asia-southeast1.firebasedatabase.app",
+    projectId: "peerfuse",
+    storageBucket: "peerfuse.firebasestorage.app",
+    messagingSenderId: "988908506888",
+    appId: "1:988908506888:web:318514adde43a5b327e6bd",
+    measurementId: "G-YW68EEWEC9"
+  };
+  const emulatorConfig = {
+    apiKey: 'demo', projectId: 'demo-peerfuse',
+    databaseURL: 'https://demo-peerfuse-default-rtdb.firebaseio.com'
+  };
 
-// App Configuration
-const appConfig = {
-  // Matching algorithm weights
-  matchingWeights: {
-    compPerMatch: 40,       // Complementary skill matching (40 points each, max 80 total)
-    sameSkillPerMatch: 40,  // Shared skill matching (40 points each, max 80 total)
-    availability: 50,       // Time of day (scaled by how important the user says timing is)
-    preferredMode: 15,      // Preferred study mode
-    primaryGoal: 12,        // Primary academic goal
-    preferredFrequency: 12, // Session frequency
-    partnerPreference: 10,  // Partner type preference
-    sessionLength: 10,      // Session length
-    timeZone: 10,          // Timezone compatibility
-    studyPersonality: 10    // Study personality
-  },
-  
-  // UI Configuration
-  ui: {
-    maxMatchResults: 10,
-    animationDuration: 300,
-    toastDuration: 3000
-  },
-  
-  // Feature Flags
-  features: {
-    aiTools: true,
-    realTimeSync: true,
-    googleMeet: true,
-    notifications: false
-  }
-};
-
-// Export configurations
-window.PEERFUSE_CONFIG = {
-  firebase: firebaseConfig,
-  app: appConfig
-};
-
-// Initialize Firebase when available
-if (typeof firebase !== 'undefined') {
-  try {
-    const app = firebase.initializeApp(firebaseConfig);
-    window.PEERFUSE_FIREBASE_APP = app;
-    window.PEERFUSE_DB = firebase.database(app);
-    window.PEERFUSE_AUTH = firebase.auth(app);
-    console.log('✅ Firebase initialized successfully');
-  } catch (error) {
-    console.error('❌ Firebase initialization failed:', error);
-  }
-} else {
-  console.warn('⚠️ Firebase SDK not loaded');
-}
+  window.PEERFUSE_CONFIG = {
+    isLocal,
+    useEmulator,
+    firebase: useEmulator ? emulatorConfig : firebaseConfig,
+    // The deployed backend, and the one START_PEERFUSE.bat runs (used when it is up)
+    backendUrl: 'https://peerfuse-1.onrender.com',
+    localBackendUrl: 'http://localhost:5000',
+    app: {
+      matchingWeights: {
+        compPerMatch: 40,       // Complementary skill matching (40 points each, max 80 total)
+        sameSkillPerMatch: 40,  // Shared skill matching (40 points each, max 80 total)
+        availability: 50,       // Time of day (scaled by how important the user says timing is)
+        preferredMode: 15,      // Preferred study mode
+        primaryGoal: 12,        // Primary academic goal
+        preferredFrequency: 12, // Session frequency
+        partnerPreference: 10,  // Partner type preference
+        sessionLength: 10,      // Session length
+        timeZone: 10,           // Timezone compatibility
+        studyPersonality: 10    // Study personality
+      }
+    }
+  };
+})();

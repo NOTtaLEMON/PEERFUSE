@@ -29,7 +29,7 @@ pip install -r requirements.txt
 if (!(Test-Path ".env")) {
     Write-Host "⚠️  No .env file found. Copying from .env.example..." -ForegroundColor Yellow
     Copy-Item ".env.example" ".env"
-    Write-Host "⚠️  Please edit .env and add your Gemini API key!" -ForegroundColor Red
+    Write-Host "⚠️  Please edit .env and add your AI_API_KEY!" -ForegroundColor Red
     exit 1
 }
 

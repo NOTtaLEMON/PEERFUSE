@@ -9,7 +9,7 @@
  * @returns {number} UTC offset in hours
  */
 function parseUTCOffset(timezone) {
-  if (!timezone) return 0;
+  if (typeof timezone !== 'string') return 0;
   const match = timezone.match(/UTC([+-])(\d{1,2}):(\d{2})/);
   if (!match) return 0;
   const sign = match[1] === '+' ? 1 : -1;
@@ -29,9 +29,11 @@ function parseUTCOffset(timezone) {
 function checkTimezoneCompatibility(tzA, tzB, availA, availB) {
   const offsetA = parseUTCOffset(tzA);
   const offsetB = parseUTCOffset(tzB);
-  const timeDiff = Math.abs(offsetA - offsetB);
+  // Clocks wrap around: UTC+09 and UTC-08 are 7 hours apart, not 17
+  const rawDiff = Math.abs(offsetA - offsetB);
+  const timeDiff = Math.min(rawDiff, 24 - rawDiff);
 
-  // If timezones are 12+ hours apart, incompatible (opposite sides of world)
+  // If timezones are 12 hours apart, incompatible (opposite sides of world)
   if (timeDiff >= 12) {
     return { compatible: false, score: -500 }; // Heavy penalty
   }
@@ -116,7 +118,7 @@ const MAX_SKILL_SCORE = 80;
  *   Time   = 50 × importance multiplier (same slot) or half of that (neighbouring slot)
  * @param {Object} userA - Searching user, may carry skillPairing and timeImportance
  * @param {Object} userB - Candidate user
- * @returns {Object} {score, maxScore, reasons, complementaryCount, skillCount, excluded}
+ * @returns {Object} {score, maxScore, reasons, complementaryCount, skillCount, matchedSkills, excluded}
  */
 function evaluatePair(userA, userB) {
   const weights = MATCHING_WEIGHTS;
@@ -143,7 +145,10 @@ function evaluatePair(userA, userB) {
 
   // Quiz flags are saved flat on the profile (preQuizStrugglingInStrengths /
   // preQuizStrugglingInWeaknesses); the nested preQuizResults shape is kept as a fallback
-  const isStruggling = (user, which) => {
+  // A quiz taken on this exact subject (levels, 0-100) is better evidence than either
+  const isStruggling = (user, which, skill) => {
+    const level = (user.levels || {})[skill.replace(/[^a-z0-9]+/g, '-')];
+    if (typeof level === 'number') return level < 50;
     const flat = user['preQuizStrugglingIn' + which];
     if (flat !== undefined) return flat === true;
     return (user.preQuizResults || {})['strugglingIn' + which] === true;
@@ -174,6 +179,7 @@ function evaluatePair(userA, userB) {
   // If both people scored <50% on the side that connects them, they're at a
   // similar level, which is good for peer learning: 20% bonus per match.
   const skillLabels = [];
+  const matchedSkills = []; // {skill, kind}: kind is they-teach, you-teach, both-learning or both-strong
   let complementaryCount = 0;
   let skillScore = 0;
   let similarLevelBonus = false;
@@ -181,8 +187,9 @@ function evaluatePair(userA, userB) {
   // Skills are stored lowercase; show them as "Organic Chemistry" in reasons
   const titleCase = (text) => text.replace(/\b\w/g, (c) => c.toUpperCase());
 
-  const addSkill = (label, perMatch, bothStruggling) => {
+  const addSkill = (label, perMatch, bothStruggling, skill, kind) => {
     skillLabels.push(label);
+    matchedSkills.push({ skill, kind });
     if (skillScore >= MAX_SKILL_SCORE) return;
     let matchScore = perMatch;
     if (bothStruggling) {
@@ -198,7 +205,8 @@ function evaluatePair(userA, userB) {
       if (bStrengths.includes(weakness)) {
         complementaryCount++;
         addSkill(`They can teach you ${titleCase(weakness)}`, weights.compPerMatch,
-          isStruggling(userA, 'Weaknesses') && isStruggling(userB, 'Strengths'));
+          isStruggling(userA, 'Weaknesses', weakness) && isStruggling(userB, 'Strengths', weakness),
+          weakness, 'they-teach');
       }
     });
     // B's weaknesses that match A's strengths
@@ -206,7 +214,8 @@ function evaluatePair(userA, userB) {
       if (aStrengths.includes(weakness)) {
         complementaryCount++;
         addSkill(`You can teach them ${titleCase(weakness)}`, weights.compPerMatch,
-          isStruggling(userB, 'Weaknesses') && isStruggling(userA, 'Strengths'));
+          isStruggling(userB, 'Weaknesses', weakness) && isStruggling(userA, 'Strengths', weakness),
+          weakness, 'you-teach');
       }
     });
   }
@@ -217,14 +226,16 @@ function evaluatePair(userA, userB) {
     aWeaknesses.forEach(skill => {
       if (bWeaknesses.includes(skill)) {
         addSkill(`You're both learning ${titleCase(skill)}`, sameWeight,
-          isStruggling(userA, 'Weaknesses') && isStruggling(userB, 'Weaknesses'));
+          isStruggling(userA, 'Weaknesses', skill) && isStruggling(userB, 'Weaknesses', skill),
+          skill, 'both-learning');
       }
     });
     // Both strong in the same subject: push each other further
     aStrengths.forEach(skill => {
       if (bStrengths.includes(skill)) {
         addSkill(`You're both strong in ${titleCase(skill)}`, sameWeight,
-          isStruggling(userA, 'Strengths') && isStruggling(userB, 'Strengths'));
+          isStruggling(userA, 'Strengths', skill) && isStruggling(userB, 'Strengths', skill),
+          skill, 'both-strong');
       }
     });
   }
@@ -298,19 +309,24 @@ function evaluatePair(userA, userB) {
     reasons.push(`✓ Same study style: ${userA.studyPersonality} (+${weights.studyPersonality})`);
   }
 
-  // PENALTY: If only 1 factor matches out of all (9 total factors), subtract 50
+  // Optional preferences the searching user left blank can't match, so they must not
+  // count against anyone: they are left out of the maximum and of the penalty below
+  const optional = ['preferredMode', 'primaryGoal', 'preferredFrequency', 'partnerPreference',
+    'sessionLength', 'studyPersonality'];
+  const answered = optional.filter(key => norm(userA[key]));
+
+  // PENALTY: If only 1 factor matches although the user answered most preferences, subtract 50
   // This prevents poor matches where users only share one thing in common
-  if (matchCount === 1) {
+  if (matchCount === 1 && answered.length >= 4) {
     score -= 50;
     reasons.push('✗ Only one preference in common (-50)');
   }
 
   // Best possible score under this user's settings, so the card can show "x / max"
-  const maxScore = MAX_SKILL_SCORE + timeWeight + weights.preferredMode + weights.primaryGoal +
-    weights.preferredFrequency + weights.partnerPreference + weights.sessionLength +
-    10 /* same timezone */ + weights.studyPersonality;
+  const maxScore = MAX_SKILL_SCORE + timeWeight + 10 /* same timezone */ +
+    answered.reduce((sum, key) => sum + weights[key], 0);
 
-  return { score, maxScore, reasons, complementaryCount, skillCount, excluded };
+  return { score, maxScore, reasons, complementaryCount, skillCount, matchedSkills, excluded };
 }
 
 /**
@@ -330,13 +346,14 @@ function calculateMatchScore(userA, userB) {
  * @returns {Object} Score details with reasons
  */
 function getScoreBreakdown(userA, userB) {
-  const { score, maxScore, reasons, complementaryCount, skillCount, excluded } = evaluatePair(userA, userB);
+  const { score, maxScore, reasons, complementaryCount, skillCount, matchedSkills, excluded } = evaluatePair(userA, userB);
   return {
     total: score,
     maxScore,
     reasons,
     complementaryCount,
     skillCount,
+    matchedSkills,
     excluded
   };
 }
@@ -357,10 +374,14 @@ function findBestMatch(targetUser, candidates, excludedIds = []) {
   const validCandidates = candidates.filter(candidate => {
     const candidateName = (candidate.name || candidate.username || '').toLowerCase().trim();
     const targetName = (targetUser.name || targetUser.username || '').toLowerCase().trim();
-    const candidateId = candidate.id || candidate.username;
-    
-    // Exclude if it's the same user
-    if (candidateName === targetName) {
+    const candidateId = candidate.uid || candidate.id || candidate.username;
+
+    // Exclude the searching user. Two students can share a name, so compare account
+    // ids when both have one and fall back to names only for records without ids
+    const isSelf = targetUser.uid && candidate.uid
+      ? candidate.uid === targetUser.uid
+      : candidateName === targetName;
+    if (isSelf) {
       return false;
     }
     

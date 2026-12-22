@@ -1,116 +1,76 @@
 # PeerFuse
 
-**PeerFuse** is a peer-linking web app that connects students based on complementary learning strengths and weaknesses. It helps users find ideal study buddies, take quizzes, exchange feedback, and access AI-powered learning tools.
+A study platform for engineering students. Pick a subject, then find a study buddy, take a quiz, revise a topic or join a group study room.
 
-## Features
+## What it does
 
-- 🔐 **Firebase Authentication** - Secure email/password login
-- 🧠 **Smart Profile System** - Track academic strengths and weaknesses
-- 🤝 **Intelligent Buddy-Finding Algorithm** - Links you based on complementary skills
-- 📊 **Pre/Post-Session Quizzes** - Measure learning progress
-- ⭐ **Peer Feedback System** - Rate and review study buddies
-- 🤖 **AI Learning Tools** - Generate notes, flashcards, and quizzes via Gemini AI
+- **Subjects by domain**: 8 engineering domains, each with its own subjects. Everything starts from a subject.
+- **Study buddies**: students are matched on opposite strengths, study time and optional preferences. They connect when a request is accepted.
+- **Shared study space**: chat, video call, focus timer, goals and shared notes for each pair.
+- **Group study rooms**: one open video room per subject, showing who is there.
+- **Practice**: AI-written quizzes with explanations, plus notes, flashcards and practice questions.
+- **Progress**: quiz scores by subject, study time, and what to work on next.
 
-## Tech Stack
+## Run it locally
 
-- **Frontend**: HTML5, CSS3, JavaScript (ES6+)
-- **Backend**: Firebase (Auth + Realtime Database)
-- **AI**: Google Gemini API
-- **Architecture**: Modular JavaScript, component-based structure
+You need Python 3.11 or newer.
 
-## Project Structure
-
-```
-PEERFUSE/
-├── index.html              # Main application page
-├── ai-tools.html          # AI-powered study tools page
-├── style.css              # Global styles and theming
-├── js/
-│   ├── config.js          # Firebase and API configuration
-│   ├── auth.js            # Authentication logic
-│   ├── matching.js        # Matching algorithm
-│   ├── ui.js              # UI helpers and rendering
-│   ├── firebase-helpers.js # Firebase CRUD operations
-│   └── ai-tools.js        # Gemini AI integration
-└── README.md              # This file
+```bash
+git clone https://github.com/NOTtaLEMON/PEERFUSE.git
+cd PEERFUSE
+python -m http.server 8000
 ```
 
-## How to Run Locally
+Open http://localhost:8000. Sign-in uses the project's real Firebase database. The AI features use the hosted backend unless one is running on your computer; see [backend/README.md](backend/README.md).
 
-1. **Clone the repository**
-   ```bash
-   git clone https://github.com/NOTtaLEMON/PEERFUSE.git
-   cd PEERFUSE
-   ```
+### With test data only
 
-2. **Configure Firebase**
-   - Create a Firebase project at [console.firebase.google.com](https://console.firebase.google.com)
-   - Enable Email/Password authentication
-   - Create a Realtime Database
-   - Copy your config to `js/config.js`
+The Firebase emulators keep test accounts away from the real database. They need Node.js, Java 21 and the Firebase CLI (`npm install -g firebase-tools`).
 
-3. **Configure Gemini AI (Optional)**
-   - Get an API key from [ai.google.dev](https://ai.google.dev)
-   - Add to `js/config.js`
+```bash
+firebase emulators:start --project demo-peerfuse --only auth,database
+```
 
-4. **Open in browser**
-   ```bash
-   # Simply open index.html in your browser
-   # Or use a local server:
-   python -m http.server 8000
-   # Then visit http://localhost:8000
-   ```
+Then open http://localhost:8000/?emulator. To act as two students at once, open http://127.0.0.1:8000/?emulator in a second tab. Data is gone when the emulators stop.
 
-## Security Notes
+## Tests
 
-⚠️ **Important**: The current implementation includes API keys in the code for demo purposes only.
+```bash
+node --test tests/logic.test.js
+python -m unittest discover tests
+firebase emulators:exec --project demo-peerfuse --only auth,database "node --test tests/rules.test.js"
+```
 
-**For production deployment:**
-- Move all API keys to environment variables
-- Implement a backend proxy for Gemini API calls
-- Set up Firebase Security Rules
-- Use Firebase Admin SDK on the server side
+## Deploy
 
-## Usage Flow
+Release these three together, because the new site and the new database rules depend on each other:
 
-1. **Sign Up/Login** → Create account or sign in
-2. **Create Profile** → Enter strengths and weaknesses
-3. **Take Pre-Quiz** → Rate current knowledge
-4. **Find Study Buddy** → Get linked with complementary peer
-5. **Study Session** → Connect via video (Jitsi Meet)
-6. **Post-Quiz** → Measure improvement
-7. **Give Feedback** → Rate your study buddy
-8. **AI Tools** → Generate study materials
+1. **Backend**: deploy `backend/` on Render. Set `AI_API_KEY`, and set `ALLOWED_ORIGINS` to the site's address.
+2. **Database rules**: `firebase deploy --only database --project YOUR_PROJECT_ID`
+3. **Site**: publish the repository's static files on any web host, and add the site's domain under Firebase Authentication > Settings > Authorized domains.
 
-## Buddy-Finding Algorithm
+The Firebase settings in `js/config.js` are public by design. `database.rules.json` is what protects the data, so never open the rules up to make something work.
 
-The algorithm uses weighted scoring across multiple dimensions:
+## Code
 
-- **Availability** (weight: 100) - Must align for scheduling
-- **Complementary Skills** (weight: 30 each) - Your weakness = their strength
-- **Learning Preferences** (weights: 3-8) - Goals, frequency, personality
-- **Logistics** (weights: 3-4) - Time zone, session length
+| Path | What is in it |
+|---|---|
+| `index.html`, `css/app.css` | Page shell and all styling |
+| `js/app.js` | Which screen belongs to which address, top bar, sign-in state |
+| `js/views/` | One file per screen or group of screens |
+| `js/data.js` | Everything that reads or writes Firebase or calls the backend |
+| `js/catalog.js` | Domains and subjects. Add new subjects here |
+| `js/matching.js` | Matching score |
+| `js/study-text.js` | Reads quizzes and flashcards out of AI text |
+| `js/core.js` | Safe HTML templates, messages, maths and Markdown |
+| `backend/app.py` | AI requests |
+| `simulate_*`, `test_negative_marking.py` | Matching experiments for the report |
 
 ## Team
 
-- **Anand** – Buddy-finding logic, frontend architecture  
-- **Rishabh** – Firebase integration  
-- **Anushka & Shreya** – UI/UX and HTML design
-- **Aravind** – AI Integration and Surveys
-
-## Project Status
-
-🚧 **Active Development** - This is a prototype under continuous improvement.
-
-## Contributing
-
-We welcome contributions! Areas for improvement:
-- Enhanced mobile responsiveness
-- Real-time chat functionality
-- Video call integration
-- Advanced analytics dashboard
-- Machine learning for better matching
-
-## License
+- **Anand**: buddy-finding logic, frontend architecture
+- **Rishabh**: Firebase integration
+- **Anushka and Shreya**: UI/UX and HTML design
+- **Aravind**: AI integration and surveys
 
 This project is for educational purposes.

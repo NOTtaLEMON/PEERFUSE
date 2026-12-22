@@ -123,3 +123,22 @@ test('flashcards are read', () => {
   assert.deepEqual(StudyText.parseFlashcards('**Q:** What is a stack?\n**A:** Last in,\nfirst out.\n\nQ: B?\nA: C'),
     [{ question: 'What is a stack?', answer: 'Last in, first out.' }, { question: 'B?', answer: 'C' }]);
 });
+
+test('difficulty labels never show up in a question', () => {
+  const read = (heading) => StudyText.parseQuiz(`${heading}\nA) 1\nB) 2\nC) 3\nD) 4\nCorrect Answer: B`)[0]?.question;
+  ['Question 1 EASY\nWhat is $x$?', 'Question 1 EASY What is $x$?', '**Question 1 HARD**\nWhat is $x$?', 'Question 1: Medium\nWhat is $x$?',
+    'Question 1\nEASY\nWhat is $x$?', 'Question 1 [EASY]\nWhat is $x$?'].forEach((heading) => assert.equal(read(heading), 'What is $x$?', heading));
+  // The same words are kept when they belong to the question
+  assert.equal(read('Question 1 [EASY]\nHard disks store data how?'), 'Hard disks store data how?');
+  assert.equal(StudyText.parsePractice('EASY What?\nAnswer: That\n\nHARD How?\nAnswer: So').length, 2);
+});
+
+test('questions the AI was unsure about are left out, and cut-off explanations are hidden', () => {
+  const quiz = (explanation) => StudyText.parseQuiz(`Question 1 EASY\nWhat?\nA) 1\nB) 2\nC) 3\nD) 4\nCorrect Answer: B\nExplanation: ${explanation}`);
+  assert.equal(quiz("It is 1, wait, let's re-evaluate.").length, 0);
+  assert.equal(quiz('First try.\nCorrect Answer: C\nExplanation: Second try.').length, 0);
+  assert.equal(quiz('The process must wait until the lock is free.').length, 1);
+  assert.equal(quiz('The correct answer is B because $x = 2$.')[0].explanation, 'The correct answer is B because $x = 2$.');
+  assert.equal(quiz('Use $\\lim_{n} \\left| \\frac{x^{n+1')[0].explanation, '');
+  assert.equal(quiz('It costs $500 a month.')[0].explanation, 'It costs $500 a month.');
+});

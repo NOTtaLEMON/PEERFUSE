@@ -56,7 +56,7 @@ The Firebase settings in `js/config.js` are public by design. `database.rules.js
 | Path | What is in it |
 |---|---|
 | `index.html`, `css/app.css` | Page shell and all styling |
-| `js/app.js` | Which screen belongs to which address, top bar, sign-in state |
+| `js/app.js` | Which screen belongs to which address, menu, sign-in state |
 | `js/views/` | One file per screen or group of screens |
 | `js/data.js` | Everything that reads or writes Firebase or calls the backend |
 | `js/catalog.js` | Domains and subjects. Add new subjects here |

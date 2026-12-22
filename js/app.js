@@ -7,7 +7,8 @@
   const { state } = data;
 
   const ROUTES = [
-    [/^\/$/, views.home, 'subjects'],
+    [/^\/$/, views.today, 'today'],
+    [/^\/subjects$/, views.shelf, 'subjects'],
     [/^\/d\/([a-z0-9-]+)$/, views.domain, 'subjects'],
     [/^\/s\/([a-z0-9-]+)$/, views.subject, 'subjects'],
     [/^\/s\/([a-z0-9-]+)\/find$/, views.find, 'subjects'],
@@ -75,7 +76,7 @@
   }
 
   views.notFound = (main) => {
-    render(main, html`<h1>Page not found</h1><p><a href="#/">Go to all subjects</a></p>`);
+    render(main, html`<h1>Page not found</h1><p><a href="#/subjects">Go to all subjects</a></p>`);
     return 'Page not found';
   };
 

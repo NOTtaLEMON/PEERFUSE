@@ -10,7 +10,7 @@
     data.loadActivity().then(({ quizzes, sessions }) => {
       if (!active) return;
       if (!quizzes.length && !sessions.length) {
-        render('progress', html`<p>Your quiz scores and study sessions will show up here.</p><a class="button primary" href="#/">Choose a subject</a>`);
+        render('progress', html`<p>Your quiz scores and study sessions will show up here.</p><a class="button primary" href="#/subjects">Choose a subject</a>`);
         return;
       }
       const bySubject = new Map();

@@ -14,7 +14,7 @@
         <section>${state.requests.length || waiting.length ? html`<h2>Your buddies</h2>` : ''}
           ${state.pairs.length ? html`<ul class="rows">${state.pairs.map((p) => html`<li><a class="row" href="#/buddies/${p.id}"><span class="row-title">${p.name}</span><span class="muted">${Catalog.label(p.subject)}</span></a></li>`)}</ul>`
           : !state.pairsLoaded ? html`<p class="loading" role="status">Loading</p>`
-          : html`<p>You have no study buddies yet. Choose a subject, then ask someone to study.</p><a class="button ${state.requests.length ? '' : 'primary'}" href="#/">Choose a subject</a>`}</section>
+          : html`<p>You have no study buddies yet. Choose a subject, then ask someone to study.</p><a class="button ${state.requests.length ? '' : 'primary'}" href="#/subjects">Choose a subject</a>`}</section>
         ${waiting.length ? html`<section><h2>Sent by you</h2><ul class="rows">${waiting.map(([to, s]) => html`<li class="row"><span class="row-title">${PF.displayName(s.name)}</span>
           <span class="muted">${Catalog.label(s.subject)}. ${s.status === 'declined' ? 'Not available this time' : 'Waiting for an answer'}</span>
           <button type="button" class="link" data-clear="${to}">${s.status === 'declined' ? 'Remove' : 'Withdraw'}</button></li>`)}</ul></section>` : ''}`);

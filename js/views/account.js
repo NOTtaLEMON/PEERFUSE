@@ -98,19 +98,11 @@
     return text === 'UTC+05:30' ? 'UTC+05:30 (India)' : text;
   }
 
-  /** Subjects grouped by domain; one domain is open at a time, so the list stays short. */
-  const picker = (chosen, blocked) => html`
-    <p class="picked" aria-live="polite">${chosen.length
-      ? chosen.map((id) => html`<button type="button" class="chip" data-remove="${id}">${Catalog.label(id)} <span aria-hidden="true">×</span><span class="sr-only">Remove</span></button>`)
-      : html`<span class="muted">Nothing chosen yet. Pick up to ${MAX_SUBJECTS}.</span>`}</p>
-    <div class="picker">${Catalog.domains.map((domain) => html`
-      <details name="domain" data-domain="${domain.id}">
-        <summary>${domain.name}</summary>
-        <div class="picker-options">${domain.subjects.map((s) => html`
-          <label class="option"><input type="checkbox" value="${s.id}" ${chosen.includes(s.id) ? 'checked' : ''}
-            ${blocked.includes(s.id) || (chosen.length >= MAX_SUBJECTS && !chosen.includes(s.id)) ? 'disabled' : ''}> ${s.label}</label>`)}
-        </div>
-      </details>`)}</div>`;
+  /**
+   * The setup questions, one per screen. New students answer them in a row; later, the profile
+   * page opens a single one to change it.
+   */
+  const QUESTIONS = ['name', 'field', 'learning', 'strong', 'availability'];
 
   PF.views.profile = (main) => {
     const saved = state.profile;
@@ -123,110 +115,132 @@
       timeZone: saved?.timeZone || deviceTimeZone()
     };
     PREFERENCES.forEach(([key]) => { form[key] = saved?.[key] || ''; });
-    const steps = ['Good at', 'Need help with', 'When you study'];
-    let step = 0;
+    // Only decides which subjects are shown first, so it is not stored
+    let field = Catalog.subject(form.learning[0] || form.strong[0])?.domainId || '';
 
-    function draw(openDomain) {
-      const body = [
-        () => html`
-          <label for="name">Your name</label>
-          <input id="name" maxlength="60" autocomplete="nickname" value="${form.name}">
-          <p class="hint">Other students see this name.</p>
-          <h2 tabindex="-1">Which subjects are you good at?</h2>
-          <p class="muted">You can help someone with these. Choose 1 to ${MAX_SUBJECTS}.</p>
-          ${picker(form.strong, form.learning)}`,
-        () => html`
-          <h2 tabindex="-1">Which subjects do you need help with?</h2>
-          <p class="muted">We look for someone who is good at these. Choose 1 to ${MAX_SUBJECTS}.</p>
-          ${picker(form.learning, form.strong)}`,
-        () => html`
-          <fieldset><legend><h2 tabindex="-1">When do you usually study?</h2></legend>
-            <div class="choices">${TIMES.map(([value, label, detail]) => html`
-              <label class="choice"><input type="radio" name="availability" value="${value}" ${form.availability === value ? 'checked' : ''}>
-                <span>${label}<small>${detail}</small></span></label>`)}</div>
-          </fieldset>
-          <details class="more"><summary>More preferences (optional)</summary>
-            <p class="muted">These improve the order of your matches. Leave any of them blank.</p>
-            <div class="grid-2">${PREFERENCES.map(([key, label, options]) => html`
-              <div><label for="${key}">${label}</label>
-                <select id="${key}" data-pref="${key}"><option value="">No answer</option>
-                  ${options.map((o) => html`<option ${form[key] === o ? 'selected' : ''}>${o}</option>`)}</select></div>`)}
-            </div>
-          </details>`
-      ][step]();
+    const backLabel = () => (isNew ? 'Back' : 'Cancel');
 
-      render(main, html`
-        <div class="narrow">
-          <h1>${isNew ? 'Set up your profile' : 'Your profile'}</h1>
-          <ol class="steps">${steps.map((label, i) => html`<li ${i === step ? PF.html`aria-current="step"` : ''}>
-            ${isNew && i > step ? label : html`<button type="button" class="link" data-step="${i}">${label}</button>`}</li>`)}</ol>
-          <form id="profile-form">
-            ${body}
-            <p id="profile-error" class="error" role="alert"></p>
-            <div class="actions">
-              ${step > 0 ? html`<button type="button" id="back-btn">Back</button>` : ''}
-              <button class="primary" id="next-btn">${step < 2 ? 'Next' : 'Save profile'}</button>
-            </div>
-          </form>
-        </div>`);
-
-      if (openDomain) main.querySelector(`[data-domain="${openDomain}"]`).open = true;
-      $('name')?.addEventListener('input', (e) => { form.name = e.target.value; });
-      $('back-btn')?.addEventListener('click', () => goTo(step - 1));
-      main.querySelectorAll('[data-step]').forEach((b) => b.addEventListener('click', () => goTo(Number(b.dataset.step))));
-      const key = step === 0 ? 'strong' : 'learning';
-      main.querySelectorAll('.picker input').forEach((box) => box.addEventListener('change', () => {
-        form[key] = box.checked ? [...form[key], box.value] : form[key].filter((id) => id !== box.value);
-        draw(box.closest('details').dataset.domain);
-        main.querySelector(`.picker input[value="${box.value}"]`).focus();
-      }));
-      main.querySelectorAll('[data-remove]').forEach((b) => b.addEventListener('click', () => {
-        const open = main.querySelector('.picker details[open]')?.dataset.domain;
-        form[key] = form[key].filter((id) => id !== b.dataset.remove);
-        draw(open);
-        (main.querySelector('[data-remove]') || main.querySelector('.picker summary')).focus();
-      }));
-      main.querySelectorAll('[name=availability]').forEach((r) => r.addEventListener('change', () => { form.availability = r.value; }));
-      main.querySelectorAll('[data-pref]').forEach((s) => s.addEventListener('change', () => { form[s.dataset.pref] = s.value; }));
-      $('profile-form').addEventListener('submit', submit);
+    /** Subjects as buttons to tap: the chosen ones from other fields first, then this field's. */
+    function subjectButtons(key) {
+      const other = key === 'learning' ? form.strong : form.learning;
+      const shown = Catalog.domain(field).subjects.map((x) => x.id).filter((id) => !other.includes(id));
+      const elsewhere = form[key].filter((id) => !shown.includes(id));
+      const full = form[key].length >= MAX_SUBJECTS;
+      return html`<div class="taps">${[...elsewhere, ...shown].map((id) => {
+        const on = form[key].includes(id);
+        return html`<button type="button" class="tap" data-subject="${id}" aria-pressed="${on}" ${full && !on ? 'disabled' : ''}>${Catalog.label(id)}</button>`;
+      })}</div>`;
     }
 
-    function goTo(next) {
-      step = next;
-      draw();
-      window.scrollTo(0, 0);
-      main.querySelector('form h2').focus({ preventScroll: true });
+    const SCREENS = {
+      name: () => html`<h1 tabindex="-1">What should we call you?</h1>
+        <p>Other students see this name.</p>
+        <input id="name" aria-label="Your name" maxlength="60" autocomplete="nickname" placeholder="Your name" value="${form.name}">`,
+      field: () => html`<h1 tabindex="-1">${form.name ? `Hi ${form.name.split(/\s+/)[0]}, what` : 'What'} do you study?</h1>
+        <p>Tap the closest one. You can still pick subjects from the others.</p>
+        <ul class="shelf">${Catalog.domains.map((d) => html`<li><button type="button" class="dom-${d.id}" data-field="${d.id}">
+          <span class="book-title">${d.name}</span><span class="symbol" aria-hidden="true">${PF.SYMBOLS[d.id]}</span></button></li>`)}</ul>`,
+      learning: () => subjects('learning', 'What are you stuck on?', 'We will find someone who gets it. Pick up to 3.'),
+      strong: () => subjects('strong', 'What could you explain to a friend?', 'You don’t have to be an expert. Pick up to 3.'),
+      availability: () => html`<h1 tabindex="-1">When do you like to study?</h1>
+        <p>${isNew ? 'Last one. Tap a time and you’re in.' : 'Tap a time to save it.'}</p>
+        <div class="times">${TIMES.map(([value, label, detail]) => html`
+          <button type="button" class="tap" data-time="${value}" aria-pressed="${form.availability === value}">${label}<small>${detail}</small></button>`)}</div>`
+    };
+
+    function subjects(key, title, hint) {
+      return html`<h1 tabindex="-1">${title}</h1><p>${hint}</p>
+        ${subjectButtons(key)}
+        <details class="more"><summary>Not here? Look in another field</summary>
+          <div class="taps small">${Catalog.domains.filter((d) => d.id !== field).map((d) => html`
+            <button type="button" data-look="${d.id}">${d.name}</button>`)}</div></details>`;
     }
 
-    /** First problem with a step, or an empty string. */
-    function problem(index) {
+    /** What is missing from an answer, or an empty string. */
+    function problem(name) {
       form.name = form.name.trim();
-      if (index === 0 && (form.name.length < 2 || form.name.includes('@'))) return 'Enter the name other students should see (not your email).';
-      if (index === 0 && !form.strong.length) return 'Choose at least one subject you are good at.';
-      if (index === 1 && !form.learning.length) return 'Choose at least one subject you need help with.';
-      if (index === 2 && !form.availability) return 'Choose when you usually study.';
+      if (name === 'name' && (form.name.length < 2 || form.name.includes('@'))) return 'Type a name with at least 2 letters (not your email).';
+      if (name === 'field' && !field) return 'Tap the one closest to what you study.';
+      if (name === 'learning' && !form.learning.length) return 'Tap at least one subject.';
+      if (name === 'strong' && !form.strong.length) return 'Tap at least one subject.';
       return '';
     }
 
-    function submit(e) {
-      e.preventDefault();
-      const last = step === 2;
-      const bad = (last ? [0, 1, 2] : [step]).find((i) => problem(i));
-      if (bad !== undefined) {
-        const message = problem(bad);
-        if (bad !== step) goTo(bad);
-        $('profile-error').textContent = message;
-        return;
-      }
-      if (!last) { goTo(step + 1); return; }
-      PF.busy($('next-btn'), async () => {
-        await data.saveProfile(form);
-        PF.toast('Profile saved', 'success');
-        PF.go('/');
-      }, 'Your profile was not saved. Please try again.');
+    function ask(name) {
+      const step = QUESTIONS.indexOf(name);
+      const hasNext = !['field', 'availability'].includes(name);
+      $('topbar').hidden = isNew;
+      render(main, html`<form class="ask" id="ask" novalidate>
+        <div class="ask-top">${isNew
+          ? html`<span>Question ${step + 1} of ${QUESTIONS.length}</span><button type="button" class="link" id="skip-btn">Skip for now</button>`
+          : html`<span>Your profile</span>`}</div>
+        ${SCREENS[name]()}
+        <p id="profile-error" class="error" role="alert"></p>
+        <div class="actions">
+          ${hasNext ? html`<button class="primary" id="next-btn">${isNew ? 'Next' : 'Save'}</button>` : ''}
+          ${!isNew || step > 0 ? html`<button type="button" class="link" id="back-btn">${backLabel()}</button>` : ''}
+        </div></form>`);
+
+      const show = (next) => { ask(next); window.scrollTo(0, 0); (main.querySelector('#name') || main.querySelector('h1')).focus({ preventScroll: true }); };
+      const answered = async (button) => {
+        const wrong = problem(name);
+        if (wrong) { $('profile-error').textContent = wrong; main.querySelector('#name')?.focus(); return; }
+        if (isNew && name !== 'availability') { show(QUESTIONS[step + 1]); return; }
+        const missing = QUESTIONS.find((q) => problem(q));
+        if (missing) { show(missing); return; }
+        await PF.busy(button, async () => {
+          await data.saveProfile(form);
+          PF.toast(isNew ? `You’re all set, ${form.name.split(/\s+/)[0]}` : 'Saved', 'success');
+          PF.go(isNew ? '/' : '/profile');
+        }, 'Your answer was not saved. Please try again.');
+      };
+
+      $('ask').addEventListener('submit', (e) => { e.preventDefault(); answered($('next-btn')); });
+      $('skip-btn')?.addEventListener('click', () => PF.go('/subjects'));
+      $('back-btn')?.addEventListener('click', () => (isNew ? show(QUESTIONS[step - 1]) : PF.go('/profile')));
+      $('name')?.addEventListener('input', (e) => { form.name = e.target.value; });
+      main.querySelectorAll('[data-field]').forEach((b) => b.addEventListener('click', () => { field = b.dataset.field; answered(b); }));
+      main.querySelectorAll('[data-time]').forEach((b) => b.addEventListener('click', () => { form.availability = b.dataset.time; answered(b); }));
+      main.querySelectorAll('[data-look]').forEach((b) => b.addEventListener('click', () => { field = b.dataset.look; ask(name); main.querySelector('[data-subject]')?.focus(); }));
+      main.querySelectorAll('[data-subject]').forEach((b) => b.addEventListener('click', () => {
+        const id = b.dataset.subject;
+        form[name] = form[name].includes(id) ? form[name].filter((x) => x !== id) : [...form[name], id];
+        // Update in place, so the buttons don't move under the finger
+        main.querySelectorAll('[data-subject]').forEach((x) => {
+          const on = form[name].includes(x.dataset.subject);
+          x.setAttribute('aria-pressed', on);
+          x.disabled = !on && form[name].length >= MAX_SUBJECTS;
+        });
+        $('profile-error').textContent = '';
+      }));
     }
 
-    draw();
-    return isNew ? 'Set up your profile' : 'Your profile';
+    function overview() {
+      const time = TIMES.find(([value]) => value === form.availability);
+      const rows = [['name', 'Name', form.name], ['learning', 'Stuck on', form.learning.map(Catalog.label).join(', ')],
+        ['strong', 'Can explain', form.strong.map(Catalog.label).join(', ')], ['availability', 'Studies', time ? `${time[1]}, ${time[2]}` : form.availability]];
+      render(main, html`<div class="narrow"><h1>Your profile</h1>
+        <dl class="about">${rows.map(([key, label, value]) => html`<div><dt>${label}</dt><dd>${value}</dd>
+          <button type="button" class="link" data-change="${key}">Change<span class="sr-only"> ${label}</span></button></div>`)}</dl>
+        <details class="more"><summary>Fine-tune your matches (optional)</summary>
+          <p class="muted">These only change the order of your matches. They save as you choose.</p>
+          <div class="grid-2">${PREFERENCES.map(([key, label, options]) => html`
+            <div><label for="${key}">${label}</label>
+              <select id="${key}" data-pref="${key}"><option value="">No answer</option>
+                ${options.map((o) => html`<option ${form[key] === o ? 'selected' : ''}>${o}</option>`)}</select></div>`)}</div>
+        </details></div>`);
+      main.querySelectorAll('[data-change]').forEach((b) => b.addEventListener('click', () => {
+        ask(b.dataset.change);
+        (main.querySelector('#name') || main.querySelector('h1')).focus();
+      }));
+      main.querySelectorAll('[data-pref]').forEach((s) => s.addEventListener('change', () => PF.busy(s, async () => {
+        form[s.dataset.pref] = s.value;
+        await data.saveProfile(form);
+        PF.toast('Saved', 'success');
+      }, 'Your answer was not saved. Please try again.')));
+    }
+
+    if (isNew) ask('name'); else overview();
+    return isNew ? 'Welcome' : 'Your profile';
   };
 })(window.PF);

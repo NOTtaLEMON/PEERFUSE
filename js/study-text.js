@@ -18,7 +18,7 @@
   const withoutDifficulty = (line) => (DIFFICULTY.test(line) ? line.replace(DIFFICULTY, '') : line.replace(BARE_DIFFICULTY, ''));
 
   // Signs that the AI changed its mind halfway: its answer can't be trusted
-  const SECOND_THOUGHTS = /\bwait,|\blet['’]?s (?:re-?\w+|check the question|change the|fix)|\bI need to (?:ensure|fix|correct|re-?\w+)|\bmy mistake\b/i;
+  const SECOND_THOUGHTS = /\bwait[,.]\s|\bactually,|\brevised question|\bworking[\s*_]*:|\blet['’]?s (?:re-?\w+|check the question|change the|fix|swap|try|stick|go with)|\bI need to (?:ensure|fix|correct|re-?\w+)|\bmy mistake\b/i;
   const SECOND_ANSWER = /^[\s*_]*Correct Answer[\s*_]*:/i;
   /** An explanation that was cut off inside a formula would show up as raw LaTeX. */
   const cutOff = (text) => (text.match(/(?<!\\)\$/g) || []).length % 2 === 1 && text.slice(text.lastIndexOf('$')).includes('\\');

@@ -137,7 +137,8 @@ test('questions the AI was unsure about are left out, and cut-off explanations a
   const quiz = (explanation) => StudyText.parseQuiz(`Question 1 EASY\nWhat?\nA) 1\nB) 2\nC) 3\nD) 4\nCorrect Answer: B\nExplanation: ${explanation}`);
   assert.equal(quiz("It is 1, wait, let's re-evaluate.").length, 0);
   assert.equal(quiz('First try.\nCorrect Answer: C\nExplanation: Second try.').length, 0);
-  assert.equal(quiz('The process must wait until the lock is free.').length, 1);
+  assert.equal(quiz("Actually, let's use a clearer calculation. Revised Question 2: what is 1 + 1?").length, 0);
+  ['The process must wait until the lock is free.', 'The other thread has to wait.', "Let's use $u = x^2$."].forEach((text) => assert.equal(quiz(text).length, 1, text));
   assert.equal(quiz('The correct answer is B because $x = 2$.')[0].explanation, 'The correct answer is B because $x = 2$.');
   assert.equal(quiz('Use $\\lim_{n} \\left| \\frac{x^{n+1')[0].explanation, '');
   assert.equal(quiz('It costs $500 a month.')[0].explanation, 'It costs $500 a month.');

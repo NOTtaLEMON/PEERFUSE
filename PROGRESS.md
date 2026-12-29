@@ -1,5 +1,12 @@
 # Progress log
 
+### 2026-12-29, evening (Asia/Kolkata)
+- Did: Added 36 sample students to the live database so all 54 subjects have matches (17 did before); each is marked isSample so they can be removed and left out of any count of real users
+- Status: On track
+- Next: Rehearse with two real accounts; check whether the AI server on Render can be reached from the demo network
+- Deadline: presentation on 2026-12-30
+- Blockers: AI server on Render was behind a Cloudflare bot check when last tried
+
 ### 2026-12-29 (Asia/Kolkata)
 - Did: Moved video calls to another Jitsi server because meet.jit.si was down; the server is now one setting in js/config.js, and the site names it
 - Did: Rebuilt the research paper PDF with the faculty guide as fifth author, in the same Times font as the team's Overleaf print; Overleaf zip updated

@@ -1,5 +1,13 @@
 # Progress log
 
+### 2026-12-29 (Asia/Kolkata)
+- Did: Moved video calls to another Jitsi server because meet.jit.si was down; the server is now one setting in js/config.js, and the site names it
+- Did: Rebuilt the research paper PDF with the faculty guide as fifth author, in the same Times font as the team's Overleaf print; Overleaf zip updated
+- Status: On track
+- Next: Rehearse a video call with two laptops, camera and microphone on; confirm the guide's email for the author block
+- Deadline: presentation on 2026-12-30
+- Blockers: none
+
 ### 2026-12-22 (Asia/Kolkata)
 - Did: Rebuilt the site as a study platform: 8 engineering domains, subject pages, group study rooms, buddy chat, shared study space and progress page
 - Did: Fixed the matching bugs (time zones, quiz levels, same-name students), locked down the database rules, and added tests

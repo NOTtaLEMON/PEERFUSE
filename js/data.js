@@ -42,7 +42,7 @@
       .map((byte) => byte.toString(16).padStart(2, '0')).join('');
   }
   /** Video link for a stored room name. Anything unexpected gives no link at all. */
-  const videoLink = (room) => (/^[A-Za-z0-9-]{16,80}$/.test(room || '') ? `https://meet.jit.si/${room}` : null);
+  const videoLink = (room) => (/^[A-Za-z0-9-]{16,80}$/.test(room || '') ? `${config.videoServer}/${room}` : null);
 
   // ---------- Profiles ----------
 

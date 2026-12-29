@@ -32,6 +32,8 @@
     // The deployed backend, and the one START_PEERFUSE.bat runs (used when it is up)
     backendUrl: 'https://peerfuse-1.onrender.com',
     localBackendUrl: 'http://localhost:5000',
+    // Jitsi server for video calls. If it is down, change it here (https://meet.jit.si also works, but asks the first person to sign in)
+    videoServer: 'https://meet.ffmuc.net',
     app: {
       matchingWeights: {
         compPerMatch: 40,       // Complementary skill matching (40 points each, max 80 total)

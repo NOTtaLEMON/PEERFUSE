@@ -19,7 +19,7 @@
       render('room', html`
         ${inside ? html`<div class="panel"><p><strong>You are in this room.</strong> Others can see your name here until you leave or close PeerFuse.</p>
           <div class="actions"><a class="button primary" href="${link}" target="_blank" rel="noopener">Open video</a><button type="button" id="leave-btn">Leave room</button></div>
-          <p class="hint">Video runs on Jitsi Meet. The first person in may be asked to sign in there to start the call.</p></div>`
+          <p class="hint">Video runs on Jitsi Meet and opens in a new tab. No account needed.</p></div>`
         : html`<form id="join-form" class="panel"><label for="goal">What will you work on? (optional)</label>
           <input id="goal" maxlength="120" value="${goal}">
           ${failed ? html`<p class="error" role="alert">The room could not be opened. Check your connection and reload.</p>` : ''}

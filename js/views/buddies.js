@@ -61,6 +61,7 @@
       <div class="space-head"><div><h1>${pair.name}</h1><p class="muted">${Catalog.label(pair.subject)}</p></div>
         <div class="actions"><button type="button" id="finish-btn" hidden>Finish session</button>
         <a class="button primary" id="video-btn" href="${link}" target="_blank" rel="noopener">Start video call</a></div></div>
+      <p class="hint">Video runs on meet.ffmuc.net, a free community Jitsi server. No account needed.</p>
       <div id="review"></div>
       <div class="space">
         <section class="chat" aria-label="Chat"><h2>Chat</h2>

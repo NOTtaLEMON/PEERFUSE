@@ -1,5 +1,13 @@
 # Progress log
 
+### 2027-01-01 (Asia/Kolkata)
+- Did: Buddy search now uses a list of students per subject instead of downloading every profile; same matches as before in 894 simulated searches
+- Did: Published the strict database rules; until today the live database still had the November rules, which let any signed-in user change anything
+- Status: On track
+- Next: Try search, requests, chat and group rooms with two real accounts under the strict rules; run tests/rules.test.js with the emulator
+- Deadline: none known
+- Blockers: none
+
 ### 2026-12-29, evening (Asia/Kolkata)
 - Did: Added 36 sample students to the live database so all 54 subjects have matches (17 did before); each is marked isSample so they can be removed and left out of any count of real users
 - Status: On track

@@ -1,5 +1,12 @@
 # Progress log
 
+### 2027-01-01, night (Asia/Kolkata)
+- Did: The AI now refuses requests that are not about studying, or that try to give it orders; the site shows a clear message instead. The final wording got 9 of 9 real AI test requests right
+- Status: On track
+- Next: Switch on the per-user daily AI limit if the site stays online
+- Deadline: none known
+- Blockers: none
+
 ### 2027-01-01 (Asia/Kolkata)
 - Did: Buddy search now uses a list of students per subject instead of downloading every profile; same matches as before in 894 simulated searches
 - Did: Published the strict database rules; until today the live database still had the November rules, which let any signed-in user change anything

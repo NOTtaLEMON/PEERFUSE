@@ -76,11 +76,4 @@ The Firebase settings in `js/config.js` are public by design. `database.rules.js
 | `backend/app.py` | AI requests |
 | `simulate_*`, `test_negative_marking.py` | Matching experiments for the report |
 
-## Team
-
-- **Anand**: buddy-finding logic, frontend architecture
-- **Rishabh**: Firebase integration
-- **Anushka and Shreya**: UI/UX and HTML design
-- **Aravind**: AI integration and surveys
-
 This project is for educational purposes.

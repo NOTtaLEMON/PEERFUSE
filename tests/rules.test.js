@@ -35,6 +35,25 @@ test('rules', async (t) => {
     await denied(asha.put(`profiles/${asha.uid}/email`, 'a@example.com'));
     assert.equal((await fetch(`${DB}/profiles.json?ns=demo-peerfuse-default-rtdb`)).status, 401);
   });
+  await t.test('subject lists: readable by students, each entry writable by its owner', async () => {
+    const entry = (by) => `subjects/calculus/strengths/${by.uid}`;
+    await ok(asha.put(entry(asha), true));
+    await ok(eve.get('subjects/calculus/strengths'));
+    assert.equal((await fetch(`${DB}/subjects/calculus.json?ns=demo-peerfuse-default-rtdb`)).status, 401);
+    await denied(eve.put(entry(ben), true)); // listing someone else
+    await denied(eve.remove(entry(asha))); // hiding someone else
+    await denied(eve.remove('subjects/calculus'));
+    await denied(asha.put(entry(asha), 'Asha')); // ids only, no details
+    await denied(asha.put(`subjects/calculus/experts/${asha.uid}`, true));
+    await ok(asha.remove(entry(asha)));
+  });
+  await t.test('a profile and its list entries are saved together or not at all', async () => {
+    const save = (username, owner) => asha.patch('', { [`profiles/${asha.uid}/username`]: username, [`subjects/algorithms/strengths/${owner.uid}`]: true, [`subjects/calculus/strengths/${asha.uid}`]: null });
+    await denied(save('Changed', eve));
+    const stored = await (await fetch(`${DB}/profiles/${asha.uid}/username.json?ns=demo-peerfuse-default-rtdb`, { headers: { Authorization: 'Bearer owner' } })).json();
+    assert.equal(stored, 'Asha');
+    await ok(save('Asha', asha));
+  });
   await t.test('private data stays private', async () => {
     await ok(asha.put(`activity/${asha.uid}/quizzes/q1`, { percent: 40 }));
     for (const path of ['', 'users', `users/${asha.uid}`, `activity/${asha.uid}`, `requests/${ben.uid}`, 'feedback', 'pairs']) await denied(eve.get(path));

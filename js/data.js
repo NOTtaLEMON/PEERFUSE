@@ -2,6 +2,7 @@
  * Everything that talks to Firebase or the AI backend.
  * Database layout (see database.rules.json for who may read and write what):
  *   profiles/{uid}              what other students can see
+ *   subjects/{subject}/...      ids of the students who listed it (see subject-lists.js)
  *   requests/{to}/{from}        buddy requests waiting for an answer
  *   pairs/{pairId}              two buddies; userPairs/{uid} lists each student's pairs
  *   chats/{pairId}, spaces/{pairId}   messages; shared timer, goals, notes and session
@@ -52,7 +53,6 @@
   /** Read a stored profile in the old or new format into one shape. */
   function readProfile(key, raw) {
     if (!raw || typeof raw !== 'object') return null;
-    const old = (a, b) => [raw[a], raw[b]].filter(Boolean);
     // One badly stored profile must not be able to break the search for everyone
     const preferences = Object.fromEntries(PREFERENCES.map((name) => [name, typeof raw[name] === 'string' ? raw[name] : null]));
     return {
@@ -60,8 +60,7 @@
       ...preferences,
       uid: raw.uid || null,
       name: PF.displayName(raw.username || raw.name),
-      strong: Catalog.resolveAll(raw.strengths || old('strength1', 'strength2')),
-      learning: Catalog.resolveAll(raw.weaknesses || old('weakness1', 'weakness2'))
+      ...SubjectLists.skillsOf(raw)
     };
   }
   const isComplete = (profile) => !!(profile && profile.published && profile.strong.length && profile.learning.length && profile.availability);
@@ -91,7 +90,13 @@
       updatedAt: NOW
     };
     PREFERENCES.forEach((key) => { record[key] = form[key] || null; });
-    await db.ref(`profiles/${uid()}`).update(record);
+    const before = state.profile ? SubjectLists.entriesFor(uid(), state.profile) : [];
+    const listChanges = SubjectLists.changes(before, SubjectLists.entriesFor(uid(), form));
+    // One update for the profile and the subject lists: Firebase applies all of it or none
+    await db.ref().update({
+      ...Object.fromEntries(Object.entries(record).map(([key, value]) => [`profiles/${uid()}/${key}`, value])),
+      ...Object.fromEntries(Object.entries(listChanges).map(([path, value]) => [`subjects/${path}`, value]))
+    });
     if (state.user.displayName !== form.name) await state.user.updateProfile({ displayName: form.name });
     await loadOwnProfile();
     changed('profile');
@@ -100,36 +105,54 @@
   // ---------- Finding buddies ----------
 
   /**
+   * Download the profiles on some lists of one subject, leaving out the student searching.
+   * @param {Map} loaded - uid -> profile; filled in here, so nobody is downloaded twice
+   */
+  async function loadCandidates(subjectId, lists, loaded) {
+    const entries = await Promise.all(lists.map(async (name) => (
+      (await db.ref(`subjects/${subjectId}/${name}`).once('value')).val() || {})));
+    const ids = [...new Set(entries.flatMap(Object.keys))].filter((id) => id !== uid() && !loaded.has(id));
+    await Promise.all(ids.map(async (id) => {
+      // A list can still name a student whose profile is gone; readProfile gives null for those
+      loaded.set(id, readProfile(id, (await db.ref(`profiles/${id}`).once('value')).val()));
+    }));
+  }
+
+  /**
    * Find students for one subject. If the student hasn't listed the subject, the search
    * treats it as something they want to learn.
    * @returns {Promise<{matches: Array, widened: boolean}>} widened is true when nobody could
    *   teach (or be taught) the subject, so students at the same stage are shown instead
    */
   async function findBuddies(subjectId, options) {
-    const raw = (await db.ref('profiles').once('value')).val() || {};
-    const candidates = Object.entries(raw)
-      .map(([key, value]) => readProfile(key, value))
-      .filter((p) => p && p.uid && (p.strong.length || p.learning.length));
-    const byUid = new Map(candidates.map((p) => [p.uid, p]));
-
+    /** Catalog names of some subjects, written the way the matching score compares them. */
     const names = (ids) => ids.map((id) => Catalog.label(id).toLowerCase());
+    /** A profile in the shape the matching score reads. */
     const forMatching = (p) => ({ ...p, strengths: names(p.strong), weaknesses: names(p.learning) });
     const me = state.profile;
     const learning = me.strong.includes(subjectId) || me.learning.includes(subjectId)
       ? me.learning : [...me.learning, subjectId];
     const subjectName = Catalog.label(subjectId).toLowerCase();
+    const side = { teaches: me.strong.includes(subjectId), learns: learning.includes(subjectId) };
+    const loaded = new Map();
 
-    const search = (skillPairing) => (window.Matching.findBestMatch(
-      { ...forMatching({ ...me, learning }), uid: uid(), ...options, skillPairing },
-      [...byUid.values()].map(forMatching)
-    ) || []).filter((m) => m.breakdown.matchedSkills.some((s) => s.skill === subjectName))
-      // Someone 12 hours away can't realistically meet, whatever else fits
-      .filter((m) => m.score > -100)
-      .slice(0, 10);
+    /** Open the lists this pairing needs, then score the students on them. */
+    const search = async (skillPairing) => {
+      await loadCandidates(subjectId, SubjectLists.listsToOpen(side, skillPairing), loaded);
+      // Sorted by id, so students with equal scores always come in the same order
+      const candidates = [...loaded.keys()].sort().map((id) => loaded.get(id)).filter((p) => p && p.uid);
+      return (window.Matching.findBestMatch(
+        { ...forMatching({ ...me, learning }), uid: uid(), ...options, skillPairing },
+        candidates.map(forMatching)
+      ) || []).filter((m) => m.breakdown.matchedSkills.some((s) => s.skill === subjectName))
+        // Someone 12 hours away can't realistically meet, whatever else fits
+        .filter((m) => m.score > -100)
+        .slice(0, 10);
+    };
 
-    const first = search(options.skillPairing);
+    const first = await search(options.skillPairing);
     if (first.length || options.skillPairing !== 'complementary') return { matches: first, widened: false };
-    const wider = search('both');
+    const wider = await search('both');
     return { matches: wider, widened: wider.length > 0 };
   }
 
